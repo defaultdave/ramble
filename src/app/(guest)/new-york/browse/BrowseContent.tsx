@@ -59,7 +59,7 @@ export async function BrowseContent({ searchParams }: BrowseContentProps) {
             ? emptyBrowsePage
             : getBrowseResults({ ...query, filters: known.filters }, asOf),
         ]);
-    loaded = { options, dates, page };
+    loaded = { options, known, dates, page };
   } catch (error) {
     rethrowOrLog('Browse could not be read', error);
     return (
@@ -70,11 +70,18 @@ export async function BrowseContent({ searchParams }: BrowseContentProps) {
     );
   }
 
-  const { options, dates, page } = loaded;
+  const { options, known, dates, page } = loaded;
   const found = browseView(query, page, dates);
+  // `known.filters` has lost the bad date and an all-junk list, so reading with them there would offer removals this address does not get.
   const view =
-    found.state === 'empty' && found.filtered
-      ? withSuggestions(found, await getZeroResultSuggestions(filters, asOf))
+    found.state === 'empty' &&
+    found.filtered &&
+    !known.matchesNothing &&
+    !known.dateOutsideWindow
+      ? withSuggestions(
+          found,
+          await getZeroResultSuggestions(known.filters, asOf),
+        )
       : found;
   return (
     <div id={browseResultsId} data-reveal-without-script>

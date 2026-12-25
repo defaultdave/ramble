@@ -17,6 +17,7 @@ import { CheckoutPage, type CheckoutActions } from './CheckoutPage';
 // - a filled form sends one `startPayment`, once, and opens the payment form with its secret
 // - each answer lands on its state: invalid (inline errors), expired, sold out with other dates, too many tries
 // - paying goes to the confirmation with the order token; a declined card and a 3-D Secure step stay on the page
+// - an already confirmed order (paid in another tab) replaces the checkout with the confirmation
 // - the maintenance switch shows the notice and no form
 
 const push = vi.fn();
@@ -260,6 +261,27 @@ describe('CheckoutPage', () => {
       clientSecret: secret,
       plan: { outcome: 'succeeded', method: 'card' },
     });
+  });
+
+  it('replaces the checkout with the confirmation when the order is already confirmed', async () => {
+    const a = actions(() =>
+      Promise.resolve({
+        status: 'already_confirmed',
+        reference: 'RMB-ABC234',
+        orderToken: 'order-token',
+      }),
+    );
+    const user = userEvent.setup();
+    render(<CheckoutPage view={view} actions={a} />);
+    await fill(user);
+    await user.click(
+      screen.getByRole('button', { name: 'Continue to payment' }),
+    );
+
+    await waitFor(() => {
+      expect(replace).toHaveBeenCalledWith('/orders/RMB-ABC234?t=order-token');
+    });
+    expect(push).not.toHaveBeenCalled();
   });
 
   it.each([

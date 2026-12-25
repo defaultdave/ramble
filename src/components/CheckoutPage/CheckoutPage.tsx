@@ -133,7 +133,7 @@ export function CheckoutPage({
     }
     const next = destination(result);
     if (next !== null) {
-      router.push(next);
+      router.replace(next);
       return;
     }
     dispatch({ type: 'answered', result });

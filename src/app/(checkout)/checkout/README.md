@@ -97,7 +97,7 @@ flowchart TD
 | readCheckoutView(device, holdId) | server | [checkoutView.ts](<../../../server/db/checkoutView.ts>) | Uncached. One transaction reads the hold, session, experience, host, price lines and the database clock. It returns null for another device's hold, or one that is missing, a gift, paid or released, so a guessed id learns nothing. It then reads current terms and the waiver and builds the view with `buildCheckoutView()`. |
 | getCachedGuestSettings() | cached | [siteSettings.ts](<../../../server/siteSettings.ts>) | Tag `settings`, cache profile `settings` (stale 60 s, revalidate 5 minutes, expire 1 hour). It runs in parallel with the hold read. Only the `checkoutMaintenance` switch is used here. |
 | rethrowOrLog() | server | [rethrowOrLog.ts](<../../../server/monitoring/rethrowOrLog.ts>) | A plain function. A failed read renders "We couldn't load checkout" with a retry link, and the hold stays. |
-| CheckoutPage | client | [CheckoutPage.tsx](<../../../components/CheckoutPage/CheckoutPage.tsx>) | The page's one client island. It holds the step reducer, the summary toggle and focus. It takes `view`, `maintenance`, `focusTitle` and three server actions as props. It pushes to the next route on `already_confirmed`, on `held`, or on a paid payment. |
+| CheckoutPage | client | [CheckoutPage.tsx](<../../../components/CheckoutPage/CheckoutPage.tsx>) | The page's one client island. It holds the step reducer, the summary toggle and focus. It takes `view`, `maintenance`, `focusTitle` and three server actions as props. It replaces the checkout's history entry with the order page on `already_confirmed` or a paid payment, and pushes to the new checkout on `held`. |
 | Header variant="checkout" | server | [Header.tsx](<../../../components/Header/Header.tsx>) | No `'use client'` of its own, but it ships as client code because the island imports it. It takes the timer as a `holdTimer` slot, hidden only on the `sold_out` step. |
 | CheckoutHoldTimer | client | [CheckoutHoldTimer.tsx](<../../../components/CheckoutPage/CheckoutHoldTimer.tsx>) | Has its own one-second tick (`useHoldCountdown`), so only the timer re-renders. It starts from `serverNow`, then keeps an offset from the browser clock. It calls `onEnd` once, which dispatches `timer_ended`. |
 | HoldTimer | server | [HoldTimer.tsx](<../../../components/HoldTimer/HoldTimer.tsx>) | The display inside the timer island. It ships as client code. |
@@ -166,7 +166,7 @@ flowchart TD
   P7["POST /api/webhooks/payments"]:::server
   P8["drainJobs() then handleProviderEvent()"]:::server
   P9["confirmOrder()"]:::server
-  P10["router.push(orderConfirmationPath)"]:::client
+  P10["router.replace(orderConfirmationPath)"]:::client
   P11["OrderConfirmationPage"]:::server
 
   P1 --> P2
@@ -192,7 +192,7 @@ flowchart TD
 | POST /api/webhooks/payments | server | [route.ts](<../../api/webhooks/payments/route.ts>) | The real door, one line: `paymentWebhookResponse(request)`. The fake path does not call it. A real provider would. |
 | drainJobs() then handleProviderEvent() | server | [drain.ts](<../../../server/jobs/drain.ts>), [providerEvents.ts](<../../../server/jobs/providerEvents.ts>) | A plain function. It runs the queued job at once, inside `after()`, and the reply waits up to `fakeDrainWaitMs` for it. `prepareProviderEvent()` looks up Ramble ids first if the event carried none. |
 | confirmOrder() | server | [confirmOrder.ts](<../../../server/db/confirmOrder.ts>) | A plain function. It runs inside the job's transaction, under the session, hold and order locks. It decides with `confirmDecision()`: confirm the booking, report `already_confirmed`, or take the refund path (seats sold after a lapse). On confirm it calls `revalidateTagsForChanges()` for the session's spaces. |
-| router.push(orderConfirmationPath(reference, token)) | client | [CheckoutPage.tsx](<../../../components/CheckoutPage/CheckoutPage.tsx>), [routes.ts](<../../../lib/routes.ts>) | `onPaid` runs when `FakePaymentForm` gets `succeeded`. The token travels as `?t=`. |
+| router.replace(orderConfirmationPath(reference, token)) | client | [CheckoutPage.tsx](<../../../components/CheckoutPage/CheckoutPage.tsx>), [routes.ts](<../../../lib/routes.ts>) | `onPaid` runs when `FakePaymentForm` gets `succeeded`. The token travels as `?t=`. |
 | OrderConfirmationPage | server | [page.tsx](<../(site)/orders/[reference]/page.tsx>) | Picks the token from the cookie or `?t=` (`src/proxy.ts` moves it into a cookie and redirects without it), calls `readOrderPage(reference, token)`, and calls `notFound()` on any refusal. It passes `getOrderStatus` to `OrderConfirmation` as the poller for an order not yet confirmed. |
 
 ## What arrives when
@@ -204,8 +204,8 @@ flowchart TD
 ## Key user path through the actions
 
 1. The guest lands from the experience page's `reserveSpaces`, with the hold id in the address.
-2. Tap Continue: `startPayment`. An answer of `requires_payment` moves the step to `payment`; `already_confirmed` routes straight to the order page; `held` goes to a fresh checkout.
-3. Tap Pay: `confirmFakePayment`. `succeeded` calls `onPaid`, and the router goes to the order page.
+2. Tap Continue: `startPayment`. An answer of `requires_payment` moves the step to `payment`; `already_confirmed` replaces the checkout with the order page; `held` goes to a fresh checkout.
+3. Tap Pay: `confirmFakePayment`. `succeeded` calls `onPaid`, and the router replaces the checkout with the order page.
 4. The timer ends: the step becomes `expired`, and `reholdSpaces` offers the same spaces again.
 
 ## Cache invalidation

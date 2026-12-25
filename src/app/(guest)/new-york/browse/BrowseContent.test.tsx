@@ -1,7 +1,9 @@
 import '@testing-library/jest-dom/vitest';
 import { render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { BrowseFilters } from '@/lib/filters';
 import { browseResultsId } from '@/lib/pages/browse';
+import { suggestions } from '@/lib/zeroResults';
 import { BrowseContent } from './BrowseContent';
 import { id } from '../../../../../tests/support/ids';
 import { makeDriverError } from '../../../../../tests/support/driverError';
@@ -15,6 +17,9 @@ import { makeDriverError } from '../../../../../tests/support/driverError';
 // - a failed content read renders the error state
 // - the calendar read gets the picked fields only, so a date never keys it
 // - a date no session can be on reads no results but still reads the calendar, and keeps the address
+// - an empty filtered page asks for suggestions with the known slugs only, so no offered link carries an unknown one
+// - an address with only known filters is offered the same removals, counts and links
+// - filters that match nothing, or a date outside the window, read no suggestions and offer no removals
 // - both branches are wrapped in the element that is shown with scripting off, with the id the skip link targets
 
 const server = vi.hoisted(() => ({
@@ -261,6 +266,96 @@ describe('BrowseContent', () => {
       expect(server.results).not.toHaveBeenCalled();
       expect(screen.getByRole('status')).toHaveTextContent(
         'Nothing matches those filters',
+      );
+    });
+
+    describe('on an empty, filtered page', () => {
+      const removalLinks = () =>
+        screen.queryAllByRole('link', { name: /^Remove / });
+
+      beforeEach(() => {
+        server.dates.mockResolvedValue(['2026-11-02', '2026-11-09']);
+        server.results.mockResolvedValue({
+          ok: true,
+          items: [],
+          nextCursor: null,
+        });
+        server.suggestions.mockImplementation((filters: BrowseFilters) =>
+          Promise.resolve(
+            suggestions(
+              filters,
+              {
+                categories: [{ slug: 'cooking', name: 'Cooking' }],
+                neighborhoods: [],
+              },
+              { categories: 2, guests: 1, date: 4 },
+            ),
+          ),
+        );
+      });
+
+      afterEach(() => {
+        server.suggestions.mockReset().mockResolvedValue([]);
+      });
+
+      it.each([
+        { address: 'mixed', category: ['junk', 'cooking'] },
+        { address: 'known only', category: ['cooking'] },
+      ])(
+        'offers removals from the known filters of a $address address',
+        async ({ category }) => {
+          render(await withSlugs({ category, guests: '3' }));
+
+          expect(server.suggestions).toHaveBeenCalledExactlyOnceWith(
+            expect.objectContaining({
+              categories: ['cooking'],
+              neighborhoods: [],
+              guests: 3,
+            }),
+            expect.any(String),
+          );
+          expect(
+            removalLinks().map((link) => [
+              link.textContent,
+              link.getAttribute('href'),
+            ]),
+          ).toEqual([
+            ['Remove Cooking (2)', '/new-york/browse?guests=3'],
+            ['Remove 3 guests (1)', '/new-york/browse?category=cooking'],
+          ]);
+        },
+      );
+
+      it.each<{
+        skip: string;
+        address: Record<string, string>;
+        wayOut: string;
+        href: string;
+      }>([
+        {
+          skip: 'no slug in a list is known',
+          address: { category: 'junk', guests: '3' },
+          wayOut: 'Clear all filters',
+          href: '/new-york/browse',
+        },
+        {
+          skip: 'the date is outside the window',
+          address: { category: 'cooking', date: '1999-01-01' },
+          wayOut: 'See Mon, Nov 2',
+          href: '/new-york/browse?category=cooking&date=2026-11-02',
+        },
+      ])(
+        'reads no suggestions and offers no removals when $skip',
+        async ({ address, wayOut, href }) => {
+          render(await withSlugs(address));
+
+          expect(server.suggestions).not.toHaveBeenCalled();
+          expect(removalLinks()).toEqual([]);
+          expect(screen.getByRole('link', { name: wayOut })).toHaveAttribute(
+            'href',
+            href,
+          );
+        },
       );
     });
   });

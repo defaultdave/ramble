@@ -81,7 +81,7 @@ Named once here. The page trees below list only what is particular to them.
 ### The role gate
 
 1. Page: `readOpsCaller()` then `holdsOpsRole(roles)`. Only the `ops` role passes; `admin` does not. A failure returns `OpsAccessDenied` with a Sign in link, status 200.
-2. Read: the `src/server/db` functions that serve ops data check the role again and throw `ForbiddenError`. Most require `ops` (`requireOpsUserId` or `requireRole(Role.Ops)`). The editorial, settings, legal and taxonomy functions use `requireStaff`, which also admits `admin` (their settings, legal and taxonomy writes then require `ops`), and `readInvitableOrderRows` admits both. `readRecentJobs`, `listCancellationTiers` and the cookie read `readTestClock` check nothing. The page check is a courtesy; the one in the data layer is the gate.
+2. Read: the `src/server/db` functions that serve ops data check the role again and throw `ForbiddenError`. Most require `ops` (`requireOpsUserId` or `requireRole(Role.Ops)`). The editorial, settings, legal and taxonomy functions use `requireStaff`, which also admits `admin` (their settings, legal and taxonomy writes then require `ops`), and `readInvitableOrderRows` admits both. `readRecentJobs`, `listCancellationTiers` and the cookie read `readTestClock` check nothing. Nor do `listMailboxSummaries` and `findMailboxMessage`: their gate is in `loadMailbox` and `loadMailboxMessage` (`src/server/ports/email/mailbox.ts`). The page check is a courtesy; the one in the data layer is the gate.
 3. Action: `opsCallerOrLeave(path)` runs first. A non-ops caller is redirected to the list page, where they see the refusal. The proxy does not gate `/ops`; it only writes the CSP.
 4. Exceptions: the mailbox also admits a holder of the shared-secret cookie off production. The test console admits `ops` or `admin`, and shuts on a production deployment.
 
@@ -1011,7 +1011,8 @@ Ops pages hold no cache of their own. Their changes reach the guest side through
 | Save a Pick or change its experiences (`saveCollectionAction`, `collectionItemsAction`) | `pick:slug` and `home`, only when guests could see the Pick before or after | At once, through `updateTag` |
 | Publish a legal document (`saveLegalDraftAction`; starting or saving a draft clears nothing) | `legal:doc` | At once, through `updateTag` |
 | Add, rename, move, retire or bring back a category or neighborhood (`addTaxonomyAction`, `renameTaxonomyAction`, `taxonomyClickAction`) | `taxonomy`, only if something was saved | At once, through `updateTag` |
-| Run the pulse from the test console (`runOpsPulseAction`) | `session:id` where lapsed holds were released, `experience:id` where sessions were generated | After one stale response, through `revalidateTag` with `max` |
+| Run the pulse from the test console (`runOpsPulseAction`) | `session:id` where lapsed holds were released or a queued job confirmed a payment, `experience:id` where sessions were generated | After one stale response, through `revalidateTag` with `max` |
+| Run one job or drain the queue from the test console (`runOpsJobAction`, `drainOpsJobsAction`) | `session:id`, when a job confirms a payment | After one stale response, through `revalidateTag` with `max` |
 | Staff, support, audit, mailbox, and the other test console actions | Nothing | Not applicable; the demo reset clears no tag either |
 
 ## Worth knowing

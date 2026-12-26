@@ -173,7 +173,7 @@ flowchart TD
 | PicksSection | server | [`PicksSection.tsx`](../../components/HomeModules/PicksSection.tsx) | The first one gets `id="picks"`, the target of `/#picks`. Ends with a "See all N picks" link. |
 | ExperienceCardItem x n (vertical) | server | [`ExperienceCardItem.tsx`](../../components/ExperienceCard/ExperienceCardItem.tsx) | Vertical layout, h3. Shows the rating when the card carries one (the card model adds it from five visible reviews). |
 | Card, Photo | server | [`Card`](../../components/Card), [`Photo`](../../components/Photo) | The card frame and the cover image. |
-| GiftGuideSection | server | [`GiftGuideSection.tsx`](../../components/HomeModules/GiftGuideSection.tsx) | Left out when gifts are switched off. Eyebrow, copy, a `ButtonLink` (from the client module `Button.tsx`) to the gift guide, a fixed sponsor line and an Illustration. |
+| GiftGuideSection | server | [`GiftGuideSection.tsx`](../../components/HomeModules/GiftGuideSection.tsx) | Left out when gifts are switched off. Eyebrow, copy, a `ButtonLink` to the gift guide, a fixed sponsor line and an Illustration. |
 | ThisWeekSection | server | [`ThisWeekSection.tsx`](../../components/HomeModules/ThisWeekSection.tsx) | The "On this week" row. |
 | ExperienceCardItem x n (horizontal) | server | [`ExperienceCardItem.tsx`](../../components/ExperienceCard/ExperienceCardItem.tsx) | Horizontal layout, h3. Up to the `thisWeekShown` cards. |
 | ReassuranceSection | server | [`ReassuranceSection.tsx`](../../components/HomeModules/ReassuranceSection.tsx) | Three fixed facts from `homeCopy`, each with an icon. |
@@ -655,7 +655,7 @@ flowchart TD
 | UnknownPage | server | [`[...unknown]/page.tsx`](<[...unknown]/page.tsx>) | A guest URL no route matches. Calls `notFound()` directly, with no per-request wrapper, unlike the gift routes. |
 | NotFound | server | [`not-found.tsx`](not-found.tsx) | Boundary for every guest route that calls `notFound()`. Renders inside the guest layout, so the header and footer stay. |
 | NotFoundNotice | server | [`NotFoundNotice.tsx`](../../components/NotFoundNotice.tsx) | "Not found" heading, body, and a link home. Copy from `commonCopy.notFound`. |
-| PageHeading, ButtonLink | server | [`PageHeading.tsx`](../../components/PageHeading.tsx), [`Button`](../../components/Button) | The heading and the home link. `ButtonLink` comes from `Button.tsx`, a client module. |
+| PageHeading, ButtonLink | server | [`PageHeading.tsx`](../../components/PageHeading.tsx), [`Button`](../../components/Button) | The heading and the home link. `ButtonLink` is a server component in `ButtonLink.tsx`; only `Button.tsx` beside it is a client module. |
 | HelpNotFound | server | [`help/not-found.tsx`](help/not-found.tsx) | Overrides the boundary above for `/help/*` only. |
 | GroupError | client | [`error.tsx`](error.tsx) | The Next error boundary for a throw during render in a guest page. Inside the guest layout, so the frame stays. The prop is named `retry`. |
 | ErrorNotice | client | [`ErrorNotice.tsx`](../../components/ErrorNotice.tsx) | Client because the error files import it; it has no `'use client'` of its own. Focuses its heading on mount so the error is announced. The Try again button calls `retry`, so it needs script. |
@@ -667,7 +667,7 @@ flowchart TD
 
 1. Shell. The layout, skip link, header, footer and `HomeSkeleton`. The header shows signed-out. No page content is in the shell, because `HomeContent` waits for the request before it reads anything.
 2. Streamed in. The banner and the signed-in account control replace their fallbacks. `HomeContent` replaces the skeleton in one piece: hero, rails, Picks, gift guide, this week and the reassurance row arrive together, not one by one.
-3. Hydration. The islands are `SiteMenu`, the hero's submit `Button` and, when the gift guide module shows, its `ButtonLink`. The search form, the chips and every card link work with scripting off.
+3. Hydration. The islands are `SiteMenu` and the hero's submit `Button`. The search form, the chips and the card links are plain HTML, so they work before hydration. With scripting off, the page stays on its loading fallback, because the streamed content needs a script to be put in place.
 
 ## The key user path: the hero search
 
@@ -698,7 +698,7 @@ Five cached reads feed the home page, on five kinds of tag. Each change goes thr
 - The whole home page is streamed. `HomeContent` calls `connection()` before anything, so even the cached editorial content never reaches the static shell. Every visitor first sees `HomeSkeleton`. The comment gives the reason: the day and the week are request-time values.
 - The "On this week" cards bring their own covers, the Picks cards do not. `getHomeContent` reads with `covers: false`, then `HomeContent` makes a second read through `readGuestCovers`. `getThisWeek` reads with `covers: true`. That is two ways of getting a cover on one page.
 - A cover failure is silent, a content failure is not. A failed cover read renders cards without images; a failed content read shows `PageError`. A failed settings read inside the same try block also shows `PageError`, although the banner, which reads the same entry, quietly hides itself.
-- The only page-level client code on the home page comes from `Button.tsx`, which is `'use client'`: the hero's submit button and the gift guide's `ButtonLink`. `SiteMenu` is the other island, and it comes from the shell.
+- The only page-level client code on the home page is the hero's submit button, from `Button.tsx`, which is `'use client'`. `SiteMenu` is the other island, and it comes from the shell.
 - The home page's gift guide module depends on two switches. It needs `giftsEnabled` (settings, 5 minute revalidate) and a module row, so turning gifts off hides it only after the settings entry is cleared, and the home entry itself does not carry the settings.
 - There is no root layout file. `(guest)/layout.tsx` renders `<html>`. Each route group (guest, checkout, host, ops) has its own, so html-level changes are made per group.
 - The home h1 can come from three places: the hero, `HomeTitle` (no hero), or the skeleton's hidden one while loading. `HomeEmpty` has its own through `PageHeading`.

@@ -76,7 +76,7 @@ flowchart TD
 
 ### Home page (`/`)
 
-How the home page is assembled and how the search form reaches the browse page. The page has no server actions and no page-specific client islands. `HomePage` is only a Suspense boundary: its fallback is `HomeSkeleton` and everything else is `HomeContent`.
+How the home page is assembled and how the search form reaches the browse page. The page has no server actions and one page-specific client island, the hero's submit `Button`. `HomePage` is only a Suspense boundary: its fallback is `HomeSkeleton` and everything else is `HomeContent`.
 
 ```mermaid
 flowchart TD
@@ -163,7 +163,7 @@ flowchart TD
 | HomeTitle | server | [`HomeTitle.tsx`](../../components/HomeStates/HomeTitle.tsx) | A hidden h1, used when there are modules but no hero. The hero normally carries the page's h1. |
 | HomeModules | server | [`HomeModules.tsx`](../../components/HomeModules/HomeModules.tsx) | One `Module` switch per entry, in the order staff arranged them. It takes today and a `renderCopy` function, so it never imports the rich-text renderer. |
 | RichText | server | [`RichText`](../../components/RichText) | Marked `server-only`. Passed in as `renderCopy`. Draws the hero body and the gift guide body. |
-| HomeHero | server | [`HomeHero.tsx`](../../components/HomeModules/HomeHero.tsx) | The page's h1 and a plain GET form to `/new-york/browse`. Works with no script. |
+| HomeHero | server | [`HomeHero.tsx`](../../components/HomeModules/HomeHero.tsx) | The page's h1 and a plain GET form to `/new-york/browse`. The form needs no script of its own, so it works before hydration. |
 | Eyebrow | server | [`HomeModules`](../../components/HomeModules) | Shared by the hero, Picks and gift guide. |
 | Select x 2, Input date | server | [`Select`](../../components/Select), [`Input`](../../components/Input) | Neighborhood, guests, and the day (starts as today, in New York time). |
 | Button | client | [`Button.tsx`](../../components/Button/Button.tsx) | The submit button, "Find something to do". The file is `'use client'`, so a button that only submits a form still ships as client code. |

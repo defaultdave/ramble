@@ -25,14 +25,19 @@ flowchart TD
     NF["not-found.tsx NotFound<br/>NotFoundNotice"]:::server
     P["HostDashboardPage<br/>runs the gate"]:::server
     LD["loadHostDashboard<br/>per request"]:::server
+    CK["readHostChoice<br/>choice cookie"]:::server
     GC["getCaller and hostAccessFor"]:::server
-    RD["readHostDashboard<br/>three queries in parallel"]:::server
+    RD["readHostDashboard<br/>four queries in parallel"]:::server
     BD["hostDashboardResult and buildHostDashboard"]:::server
     NAV["hostNavLinks<br/>canManage"]:::server
     HD["HostDashboard<br/>plain server markup"]:::server
     PH["PageHeading"]:::server
     AC["AccountControl signedIn<br/>sign out form"]:::server
-    NV["nav Host pages<br/>ButtonLink x 1 to 4"]:::server
+    CH["HostChooser<br/>several hosts only"]:::server
+    CB["Button submit per other host"]:::client
+    CA["chooseHostAction"]:::action
+    NV["nav Host pages<br/>ButtonLink x 1 to 4<br/>default host only"]:::server
+    OP["sentence<br/>non-default host only"]:::server
     US["Section Upcoming sessions"]:::server
     SR["SessionRow x n<br/>sold fill bar"]:::server
     RB["Section Recent bookings"]:::server
@@ -43,6 +48,7 @@ flowchart TD
     L --> NF
     S -->|children| P
     P -.-> LD
+    LD -.-> CK
     LD -.-> GC
     LD -.-> RD
     LD -.-> BD
@@ -50,7 +56,11 @@ flowchart TD
     P --> HD
     HD --> PH
     HD --> AC
+    HD --> CH
+    CH --> CB
+    CB -.-> CA
     HD --> NV
+    HD --> OP
     HD --> US
     US --> SR
     HD --> RB
@@ -70,15 +80,20 @@ flowchart TD
 | error.tsx, GroupError | client | [error.tsx](./error.tsx) | Error boundary for the area. It shows `ErrorNotice` with a retry when a host read throws, instead of a page with missing rows. |
 | not-found.tsx, NotFound | server | [not-found.tsx](./not-found.tsx) | Renders `NotFoundNotice`. A non-host sees this, and it never says the area exists. |
 | HostDashboardPage | server | [host/page.tsx](./host/page.tsx) | Runs the gate itself. `signed_out` redirects to sign in and back, a refused call runs `notFound()`, otherwise it renders the dashboard. |
-| loadHostDashboard | server read | [hostDashboard.ts](../../server/hostDashboard.ts) | Per request, not cached. Calls `loadForHostArea(read, decide, allowStaff = true)`: caller, access, host id, the read, then the decision. |
-| getCaller, hostAccessFor | server read | [caller.ts](../../server/auth/caller.ts), [hostAccess.ts](../../lib/hostAccess.ts) | Turns the session cookie into a caller, then reads the caller's own grants into signed_out, no_host_role, owner or staff. The host id never comes from the address. |
-| readHostDashboard | server read | [hostDashboard.ts](../../server/db/hostDashboard.ts) | Checks `requireAnyRole(host_owner, host_staff)` for that host first, then runs three queries in parallel: the host name, the next scheduled sessions with seats sold, and the latest bookings. All are cut to that host. |
+| loadHostDashboard | server read | [hostDashboard.ts](../../server/hostDashboard.ts) | Per request, not cached. Reads the choice cookie, then calls `loadForHostArea(read, decide, allowStaff = true, chosenHostId)`: caller, access, host id, the read, then the decision. It is the only loader that passes a choice. |
+| readHostChoice | server read | [hostChoice.ts](../../server/hostChoice.ts) | The `ramble_host_choice` cookie (`HttpOnly`, `Secure`, `SameSite=Lax`, path `/host`, 30 days). It grants nothing by itself. |
+| getCaller, hostAccessFor | server read | [caller.ts](../../server/auth/caller.ts), [hostAccess.ts](../../lib/hostAccess.ts) | Turns the session cookie into a caller, then reads the caller's own grants into signed_out, no_host_role, owner or staff. The host id never comes from the address. On the dashboard a chosen id is honoured only when the caller holds a grant on it. |
+| readHostDashboard | server read | [hostDashboard.ts](../../server/db/hostDashboard.ts) | Checks `requireAnyRole(host_owner, host_staff)` for that host first, then runs four queries in parallel: the host name, the names of the caller's other hosts, the next scheduled sessions with seats sold, and the latest bookings. The names are cut to the caller's own grants, the rest to that host. |
 | hostDashboardResult, buildHostDashboard | pure lib | [hostAccess.ts](../../lib/hostAccess.ts), [hostDashboard.ts](../../lib/hostDashboard.ts) | Turn access plus rows into signed_out, refused, or ok with the view and `canManage` (true for an owner only). |
 | hostNavLinks | pure lib | [hostStaff.ts](../../lib/hostStaff.ts) | Owner gets Manage sessions, Your experiences, Host settings and Staff. Staff get Sessions only. |
-| HostDashboard | server | [HostDashboard.tsx](../../components/HostDashboard/HostDashboard.tsx) | Plain server markup. It has no island of its own on this page. |
+| HostDashboard | server | [HostDashboard.tsx](../../components/HostDashboard/HostDashboard.tsx) | Plain server markup. Its only island is the `Button` in `HostChooser`. |
 | PageHeading | server | [PageHeading.tsx](../../components/PageHeading.tsx) | Title "Host dashboard" and the host name. |
 | AccountControl signedIn | server | [AccountControl.tsx](../../components/Header/AccountControl.tsx) | My bookings link and a Sign out form that posts to a plain action path, so it works with no script. Reused from the guest header. |
-| nav Host pages, ButtonLink x 1 to 4 | server | [ButtonLink.tsx](../../components/Button/ButtonLink.tsx) | Links come from `hostNavLinks`. `ButtonLink` is a server component. |
+| HostChooser | server | [HostDashboard.tsx](../../components/HostDashboard/HostDashboard.tsx) | Only for a person with roles on several hosts: one plain `<form action>` per other host, posting its id. Copy is in [hostChoice.ts](../../lib/copy/hostChoice.ts). |
+| Button (submit) | client | [Button.tsx](../../components/Button/Button.tsx) | The existing island, labelled with the host's name. |
+| chooseHostAction | action | [hostChoice.ts](../../server/actions/hostChoice.ts) | Gets the caller, keeps the posted id only when `hostChoiceFor` finds a grant on it, then redirects to `/host`. |
+| nav Host pages, ButtonLink x 1 to 4 | server | [ButtonLink.tsx](../../components/Button/ButtonLink.tsx) | Links come from `hostNavLinks`. `ButtonLink` is a server component. Not rendered while a host other than the default is shown, whatever the role there. |
+| Other pages sentence | server | [HostDashboard.tsx](../../components/HostDashboard/HostDashboard.tsx) | Stands in place of the links on a non-default host and names the host the other pages and edits still act for. |
 | Section Upcoming sessions | server | [HostDashboard.tsx](../../components/HostDashboard/HostDashboard.tsx) | Shows empty text when there are no sessions. |
 | SessionRow x n | server | [HostDashboard.tsx](../../components/HostDashboard/HostDashboard.tsx) | Experience, when, sold label and a fill bar. `soldFillStep` sets a data attribute, and the bar is hidden from screen readers. |
 | Section Recent bookings | server | [HostDashboard.tsx](../../components/HostDashboard/HostDashboard.tsx) | Shows empty text when there are no bookings. |
@@ -369,16 +384,18 @@ flowchart TD
 
 The gate is not in the proxy or the layout. `src/proxy.ts` makes no role check: for these pages it sets the CSP header with its nonce, and a noindex header when the site is not indexable. The layout renders the shell for anyone, because a layout is not rendered again on a client navigation. So every page checks the caller itself.
 
-1. **Page.** A `load...()` function calls `getCaller()`, then `hostAccessFor()`, which reads the caller's own grants: signed_out, no_host_role, owner or staff. The host is the grant's host, never one from the address. An owner of several hosts gets the first granted. Owning one host and staffing another gives the owned one.
+1. **Page.** A `load...()` function calls `getCaller()`, then `hostAccessFor()`, which reads the caller's own grants: signed_out, no_host_role, owner or staff. The host is the grant's host, never one from the address. By default an owner of several hosts gets the first granted, and owning one host and staffing another gives the owned one.
+   - **Several hosts.** The dashboard alone can show another of the caller's hosts. `chooseHostAction` writes the choice cookie only for a host the caller holds a grant on, and every dashboard read passes it to `hostAccessFor`, which checks it against the current grants again: malformed, revoked or never granted means the default host. The role is that of the grants on the chosen host, never another's.
+   - **Still limited.** Sessions, cancel, bookings, guest lists, experiences, settings, staff and every host edit ignore the choice. The pages show the default host, so the dashboard drops their links and says which host they act for.
 2. **Read.** The read runs only if a host id came out. The db function checks the role again: `requireAnyRole` for owner or staff, `requireRole` for owner.
 3. **Answer.** Signed out runs `redirect(signInHref(path))`, which returns to the same page. No host role, staff on an owner-only page, a host that is gone, or a session that is not theirs runs `notFound()`, drawn by `NotFoundNotice`, which does not say the area exists.
-4. **Actions repeat it.** Each action fetches the caller again and uses the grant's host, so a posted host id or session id from another host changes nothing. The session edit and one-off actions check the posted id against the caller's grants in the db function instead, which also lets ops and admin through for any host.
+4. **Actions repeat it.** Each action fetches the caller again and uses the grant's host (`chooseHostAction` takes a posted id but keeps it only when it matches a grant), so a posted host id or session id from another host changes nothing. The session edit and one-off actions check the posted id against the caller's grants in the db function instead: an owner passes for any host they own, the default or not, and ops and admin for any host.
 
 ## Who sees what
 
 | Page | Owner | Staff |
 | --- | --- | --- |
-| `/host` | yes, four links | yes, Sessions link only |
+| `/host` | yes, four links on the default host | yes, Sessions link only on the default host |
 | `/host/sessions` | yes, with forms | read only, no forms |
 | `/host/sessions/[id]/cancel` | yes | not found |
 | `/host/bookings` and a session's guest list | yes | yes, without children's ages or guardian details |
@@ -392,7 +409,7 @@ Ops and admin hold no host grant, so here they are no_host_role and see not foun
 
 1. **One wait.** `RenderPerRequest` pins the area to per-request rendering and there is no Suspense, so nothing is prerendered. The reply starts after the page's caller lookup and database read finish.
 2. **One piece.** The shell, the page and all its rows arrive together as server HTML. A failed read shows the area's error page instead.
-3. **Hydration.** `Button` hydrates wherever a form uses it, the bookings search included. `SessionResultHost`, `PublishWeekForm`, `EditSessionForms` and `AddOneOffForm` hydrate on the sessions page, and the error boundary hydrates if it shows. The dashboard, guest list and experiences pages have no island of their own.
+3. **Hydration.** `Button` hydrates wherever a form uses it, the bookings search included. `SessionResultHost`, `PublishWeekForm`, `EditSessionForms` and `AddOneOffForm` hydrate on the sessions page, and the error boundary hydrates if it shows. The dashboard, guest list and experiences pages have no island of their own; `Button` hydrates on the dashboard only for a person with several hosts.
 
 ## Actions by page
 
@@ -400,7 +417,8 @@ Ops and admin hold no host grant, so here they are no_host_role and see not foun
 - `/host/sessions/[id]/cancel`: `cancelHostSessionAction`, a plain form post that ends in a redirect with `?notice=`. `cancelSessionAsHost` refuses a started session, a booking that cannot be refunded in full, and an impact that changed since the page was read, then calls `cancelSession` as the host's own cancellation. A repeat submit finds the session cancelled and answers already cancelled: one refund, one email per booking.
 - `/host/settings`: `updateHostSettingsAction`, a plain form post that ends in a redirect with `?notice=`.
 - `/host/staff`: invite, resend and revoke are plain form posts that redirect with a notice code.
-- Dashboard, bookings, guest list and experiences: no actions. The bookings search is a GET form.
+- `/host`: `chooseHostAction`, a plain form post shown only to a person with several hosts. It may set the choice cookie, then redirects to `/host`.
+- Bookings, guest list and experiences: no actions. The bookings search is a GET form.
 
 ## What a host change clears in the guest caches
 
@@ -426,7 +444,7 @@ Tag names are in [cacheTags.ts](../../lib/cacheTags.ts). The settings changes co
 - The catch-all answers 200. An unknown `/host/x` shows the not-found page with status 200, and the page appears only once script runs, because the empty shell has no heading. The code comment says why: a render resumed from the shell cannot change the status.
 - A capacity change clears less than a time or price change. It clears only `session:<id>`, not `experience:<id>`, so the experience page's cached data is not rebuilt by it.
 - Staff are stopped twice on owner pages. The page refuses them, and the db read needs `host_owner`. On sessions they get the page without forms, and publishing uses the owned host only.
-- `Button` is the common island. It is `'use client'`, so every host form that uses it (settings, staff, sessions, cancel, search) ships that code even though most of those forms are plain server `<form action>` posts.
+- `Button` is the common island. It is `'use client'`, so every host form that uses it (settings, staff, sessions, cancel, search, the dashboard's host chooser) ships that code even though most of those forms are plain server `<form action>` posts.
 - `StaffView` is shared with ops. It is the component the ops staff admin uses. The host page passes `managedRole="host_staff"` and its own three actions.
 - Sign out needs no script. `AccountControl` is a server component with a plain form post, reused from the guest header.
 

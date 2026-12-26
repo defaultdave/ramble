@@ -1,3 +1,4 @@
+import { WriteIdSchema } from './catalog';
 import type { HostDashboardData, HostDashboardView } from './hostDashboard';
 import { buildHostDashboard } from './hostDashboard';
 
@@ -37,18 +38,45 @@ export function ownedHostId(access: HostAccess): string | null {
 
 /**
  * Which host a request to the host area acts for. The host comes from the caller's own grants and
- * never from the address, so no URL can name another host's data. An owner of several hosts gets
- * the first they were granted (grants are read oldest first). An owner of one host and staff of
- * another gets the owned host.
+ * never from the address, so no URL can name another host's data. With nothing chosen, an owner of
+ * several hosts gets the first they were granted (grants are read oldest first), and an owner of
+ * one host and staff of another gets the owned host: the default host. `chosenHostId` moves this to
+ * another host only when the caller holds a grant on it, with the role of that host's own grants;
+ * otherwise it is ignored. Only the dashboard passes a choice, so every other host page and every
+ * host edit acts for the default host.
  */
-export function hostAccessFor(caller: HostAccessInput): HostAccess {
+export function hostAccessFor(
+  caller: HostAccessInput,
+  chosenHostId?: string,
+): HostAccess {
   if (caller.userId === null) return { kind: 'signed_out' };
-  const owned = caller.hostGrants?.find((g) => g.role === 'host_owner');
+  const grants = caller.hostGrants ?? [];
+  const onChosenHost = grants.filter((g) => g.hostId === chosenHostId);
+  return (
+    grantedAccess(onChosenHost) ??
+    grantedAccess(grants) ?? { kind: 'no_host_role' }
+  );
+}
+
+function grantedAccess(
+  grants: NonNullable<HostAccessInput['hostGrants']>,
+): HostAccess | null {
+  const owned = grants.find((g) => g.role === 'host_owner');
   if (owned) return { kind: 'owner', hostId: owned.hostId };
-  const staffed = caller.hostGrants?.find((g) => g.role === 'host_staff');
-  return staffed
-    ? { kind: 'staff', hostId: staffed.hostId }
-    : { kind: 'no_host_role' };
+  const staffed = grants.find((g) => g.role === 'host_staff');
+  return staffed ? { kind: 'staff', hostId: staffed.hostId } : null;
+}
+
+/** The host a posted choice may be kept as: an id the caller holds a host role on, else null. */
+export function hostChoiceFor(
+  caller: HostAccessInput,
+  posted: unknown,
+): string | null {
+  const id = WriteIdSchema.safeParse(posted);
+  if (!id.success) return null;
+  return readableHostId(hostAccessFor(caller, id.data)) === id.data
+    ? id.data
+    : null;
 }
 
 export type HostDashboardResult =

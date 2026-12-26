@@ -16,6 +16,7 @@ import {
 // - one seat is singular, and a cancelled booking says so
 // - neither list is longer than its limit, whatever is handed over
 // - nothing handed over gives empty lists, not an error
+// - the other pages' host is named only while a host other than the default is shown
 
 const id = (n: number) =>
   `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
@@ -50,7 +51,14 @@ const booking = (
 const build = (
   sessions: HostDashboardSession[] = [],
   bookings: HostDashboardBooking[] = [],
-) => buildHostDashboard({ hostName: 'Harbor Co', sessions, bookings });
+) =>
+  buildHostDashboard({
+    hostName: 'Harbor Co',
+    otherHosts: [],
+    defaultHostId: id(100),
+    sessions,
+    bookings,
+  });
 
 describe('buildHostDashboard', () => {
   it('shows seats sold against the allocation at the session time', () => {
@@ -107,6 +115,8 @@ describe('buildHostDashboard', () => {
   it('gives empty lists when there is nothing', () => {
     expect(build()).toEqual({
       hostName: 'Harbor Co',
+      otherHosts: [],
+      otherPagesHostName: null,
       sessions: [],
       bookings: [],
     });
@@ -136,5 +146,24 @@ describe('soldFillStep', () => {
     [100, 10],
   ])('%i percent fills %i tenths', (percent, step) => {
     expect(soldFillStep(percent)).toBe(step);
+  });
+});
+
+describe('the host the other pages act for', () => {
+  const otherHosts = [{ id: id(101), name: 'Fort Greene Pottery' }];
+
+  it.each([
+    ['another host is shown', id(101), 'Fort Greene Pottery'],
+    ['the default host is shown', id(100), null],
+  ])('when %s', (_name, defaultHostId, expected) => {
+    const view = buildHostDashboard({
+      hostName: 'Harbor Co',
+      otherHosts,
+      defaultHostId,
+      sessions: [],
+      bookings: [],
+    });
+    expect(view.otherPagesHostName).toBe(expected);
+    expect(view.otherHosts).toEqual(otherHosts);
   });
 });

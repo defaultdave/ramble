@@ -1,7 +1,11 @@
 import 'server-only';
 import { and, eq } from 'drizzle-orm';
 import { WriteIdSchema } from '@/lib/catalog';
-import { hostCancelCheck, type HostCancelData } from '@/lib/hostCancelSession';
+import {
+  hostCancelCheck,
+  type HostCancelCheck,
+  type HostCancelData,
+} from '@/lib/hostCancelSession';
 import {
   cancelGate,
   ImpactFingerprintSchema,
@@ -13,7 +17,7 @@ import { cancelSession } from './cancelSession';
 import { db } from './client';
 import { experiences, sessions } from './schema';
 import { readImpact } from './sessionImpact';
-import { currentDatabaseTime } from './time';
+import { currentDatabaseTime, readDatabaseTime } from './time';
 
 // A host owner cancelling a booked session of their own host (PRD-41). Only the owner of the host
 // the session belongs to may read or do it: staff, ops, admin, another host's owner, a guest and
@@ -57,11 +61,12 @@ export async function readHostSessionCancel(
 
 /**
  * Cancels a session of the host as the host's own cancellation, when the impact the owner read is
- * still the impact now. Refused before anything is written when the session has started, when a
- * booking cannot be refunded in full, or when the impact changed since it was read. A session that
- * is already cancelled is not a changed impact, so a repeat of a submit that went through, one after
- * the other or at the same moment, answers `already_cancelled` and finishes what a failed run left;
- * `cancelSession` writes nothing twice and refunds each booking once. Runs in a Server Action only.
+ * still the impact now, judged under the locks the cancellation writes under. Refused before
+ * anything is written when the session has started, when a booking cannot be refunded in full, or
+ * when the impact changed since it was read. A session that is already cancelled is not a changed
+ * impact, so a repeat of a submit that went through, one after the other or at the same moment,
+ * answers `already_cancelled` and finishes what a failed run left; `cancelSession` writes nothing
+ * twice and refunds each booking once. Runs in a Server Action only.
  */
 export async function cancelSessionAsHost(
   caller: Caller,
@@ -73,26 +78,20 @@ export async function cancelSessionAsHost(
   requireRole(caller, Role.HostOwner, { hostId: host });
   const fingerprint = ImpactFingerprintSchema.safeParse(input.fingerprint);
   if (!fingerprint.success) return { kind: 'stale' };
-  const at = await currentDatabaseTime();
   const [session] = await ownedSession(host, sessionId);
   if (!session) return { kind: 'done', result: { status: 'not_found' } };
-  const impact = await readImpact(
-    caller,
-    { hostId: host },
-    db,
-    [sessionId],
-    at,
-  );
-  const [current] = await ownedSession(host, sessionId);
-  const check = hostCancelCheck({
-    status: current?.status ?? session.status,
-    gate: cancelGate(session, at),
-    impact,
-    fingerprint: fingerprint.data,
+  const result = await cancelSession<{
+    kind: Exclude<HostCancelCheck, 'proceed'>;
+  }>(caller, { sessionId, reason: 'host' }, undefined, async (tx, locked) => {
+    // Read after the last lock wait: a hold that lapsed during it no longer holds its seats.
+    const at = await readDatabaseTime(tx);
+    const check = hostCancelCheck({
+      status: locked.status,
+      gate: cancelGate(locked, at),
+      impact: await readImpact(caller, { hostId: host }, tx, [sessionId], at),
+      fingerprint: fingerprint.data,
+    });
+    return check === 'proceed' ? null : { kind: check };
   });
-  if (check !== 'proceed') return { kind: check };
-  return {
-    kind: 'done',
-    result: await cancelSession(caller, { sessionId, reason: 'host' }),
-  };
+  return 'kind' in result ? result : { kind: 'done', result };
 }

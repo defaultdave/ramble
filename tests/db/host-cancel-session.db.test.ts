@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { eq, sql } from 'drizzle-orm';
+import { revalidateTag } from 'next/cache';
 import {
   afterAll,
   beforeAll,
@@ -17,12 +18,15 @@ import {
   seedConfirmedOn,
   seedUnpaidOn,
   sessionOf,
+  snapshot,
 } from './cancelSessionFixtures';
 import { insertGift } from './giftFixtures';
-import { serveNeonHttp } from './harness';
+import { raceAgainstOpenTransaction, serveNeonHttp } from './harness';
+import { insertHold } from './holdFixtures';
 import {
   client,
   clearJobs,
+  gateway,
   getParents,
   jobsOfKind,
   refundsOf,
@@ -47,6 +51,8 @@ setupRefundsDatabase(raise);
 //   with the host reason, the guest queued an email, and the owner named in the audit rows
 // - an impact that changed since it was read is refused as stale and writes nothing
 // - a session that has started, and a booking that cannot be refunded in full, are refused before anything is written
+// - a change committed while the cancel waits for the session's lock, or for an order's lock alone, is judged: stale,
+//   nothing written, no cache tag cleared and no provider call made
 // - a repeat submit, one after the other or at the same moment, cancels once and refunds once: it answers already_cancelled and writes nothing more
 
 const ownerUser = '5b3d7ad4-6f3c-4c2f-9d58-3a0a2f0e8a10';
@@ -374,6 +380,91 @@ describe('cancelSessionAsHost', () => {
     expect((await sessionOf(session.id)).status).toBe('scheduled');
     expect((await orderOf(booking.orderId))?.status).toBe('confirmed');
   });
+});
+
+type Tx = Parameters<Parameters<typeof client.db.transaction>[0]>[0];
+type Seeded = { sessionId: string; orderId: string };
+
+/** What the holder's own change writes, so the rest can be shown unwritten by the cancel. */
+type Added = { holds: string[]; refunds: number; ledger: number };
+const changesDuringTheWait: [
+  string,
+  (tx: Tx, on: Seeded) => Promise<void>,
+  Added,
+][] = [
+  [
+    'a hold taken under the session lock',
+    async (tx, { sessionId }) => {
+      const { lockSessionRow } = await import('@/server/db/locks');
+      await lockSessionRow(tx, sessionId);
+      await insertHold(tx, sessionId, { seats: 2 });
+    },
+    { holds: ['active'], refunds: 0, ledger: 0 },
+  ],
+  [
+    'an ops refund under the order lock only',
+    async (tx, { orderId }) => {
+      const { requestRefund } = await import('@/server/db/refunds');
+      await requestRefund(tx, {
+        orderId,
+        reason: 'goodwill',
+        key: 'during-host-cancel',
+        ticketMinor: 500,
+      });
+    },
+    { holds: [], refunds: 1, ledger: 2 },
+  ],
+];
+
+/** Everything a cancellation writes to the session, its orders and its holds. */
+async function written(sessionId: string, orderIds: string[]) {
+  const holds = await client.db
+    .select({ status: schema.holds.status })
+    .from(schema.holds)
+    .where(eq(schema.holds.sessionId, sessionId));
+  return {
+    ...(await snapshot(sessionId, orderIds)),
+    orders: await Promise.all(
+      orderIds.map(async (id) => (await orderOf(id))?.status),
+    ),
+    holds: holds.map((hold) => hold.status).sort(),
+  };
+}
+
+describe('a change committed while the cancel waits for a lock', () => {
+  it.each(changesDuringTheWait)(
+    'answers stale after %s, and cancels nothing',
+    async (_label, change, added) => {
+      const session = await newSession();
+      const booking = await seedConfirmedOn(session.id, 2);
+      const unpaid = await seedUnpaidOn(session.id);
+      const orderIds = [booking.orderId, unpaid.orderId];
+      const shown = await fingerprintOf(session.id);
+      const before = await written(session.id, orderIds);
+      const payments = gateway.getFakePayments();
+      const providerRead = vi.spyOn(payments, 'retrieve');
+      const providerCancel = vi.spyOn(payments, 'cancelPayment');
+      vi.mocked(revalidateTag).mockClear();
+
+      const outcome = await raceAgainstOpenTransaction(
+        (body: (tx: Tx) => Promise<void>) => client.db.transaction(body),
+        (tx) => change(tx, { sessionId: session.id, orderId: booking.orderId }),
+        () => submit(session.id, shown),
+      );
+
+      expect(outcome).toEqual({ kind: 'stale' });
+      expect(await written(session.id, orderIds)).toEqual({
+        ...before,
+        holds: [...before.holds, ...added.holds].sort(),
+        refunds: before.refunds + added.refunds,
+        ledger: before.ledger + added.ledger,
+        jobs: { ...before.jobs, refund: before.jobs.refund + added.refunds },
+      });
+      expect(revalidateTag).not.toHaveBeenCalled();
+      expect(providerRead).not.toHaveBeenCalled();
+      expect(providerCancel).not.toHaveBeenCalled();
+    },
+  );
 });
 
 describe('a repeat submit', () => {

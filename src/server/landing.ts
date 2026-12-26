@@ -22,9 +22,9 @@ export type LandingData = {
  * not a slug or the catalog has no category or neighborhood by it. A malformed address is refused
  * before the cache is asked, so a prerender of it needs nothing at request time.
  *
- * A miss is answered here, from the cached names, and never reaches the cached read: made-up
- * addresses fill nothing, and the page's not-found needs no `uncached` read, which a prerender
- * outside Suspense cannot hold (it answered 500).
+ * A miss is answered here, from the cached names, and never reaches the cached read: a made-up
+ * address adds no data-cache entry, and the page's not-found needs no `uncached` read, which a
+ * prerender outside Suspense cannot hold (it answered 500).
  */
 export async function getLandingData(
   kind: LandingKind,

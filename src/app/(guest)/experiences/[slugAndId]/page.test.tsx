@@ -17,6 +17,7 @@ import { makeDriverError } from '../../../../../tests/support/driverError';
 // Behaviours under test, one per decision, branch or risk:
 // - an address that is not a slug and an ID is a not-found, before anything is read
 // - an experience that is not visible to guests, and a guide entry, are a not-found
+// - a visible experience holds one structured data block, and the error view holds none
 // - a visible experience renders its page, with the gift entry only while gifts are on
 // - the reviews block is on the page from five reviews, with the first names of the bookers, and absent below
 // - the upcoming dates sit under their heading and are handed the experience, its prices, the book link, the address's query unread, and the page's own address
@@ -132,6 +133,32 @@ describe('the experience route', () => {
       screen.getByRole('link', { name: 'Give this as a gift' }),
     ).toHaveAttribute('href', `/gifts/checkout/${id(1)}`);
   });
+
+  it.each([
+    { view: 'the page', failed: false, blocks: 1 },
+    { view: 'the error view', failed: true, blocks: 0 },
+  ])(
+    'holds $blocks structured data block(s) on $view',
+    async ({ failed, blocks }) => {
+      if (failed) server.page.mockRejectedValue(driverError);
+
+      const { container } = render(await ExperienceRoute(props(address)));
+
+      const scripts = container.querySelectorAll(
+        'script[type="application/ld+json"]',
+      );
+      expect(scripts).toHaveLength(blocks);
+      expect(
+        [...scripts].map(
+          (script) => (JSON.parse(script.textContent) as { url: string }).url,
+        ),
+      ).toEqual(
+        failed
+          ? []
+          : [`http://localhost:3000/experiences/sunset-kayak-${id(1)}`],
+      );
+    },
+  );
 
   it.each([
     { count: 5, shown: true },

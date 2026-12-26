@@ -25,6 +25,8 @@ flowchart TD
   L["GuestLayout<br/>see the guest layout map"]:::server
   R["ExperienceRoute<br/>parses the address, builds the view"]:::server
   M["generateMetadata<br/>title, description, canonical"]:::server
+  LD["experienceStructuredData<br/>Product JSON-LD script"]:::server
+  OG["opengraph-image<br/>share image route"]:::server
   G["generateStaticParams<br/>one sample address"]:::server
   P["parseExperienceAddress<br/>slug and id"]:::server
   GEP["getExperiencePage<br/>cached read"]:::cached
@@ -53,6 +55,8 @@ flowchart TD
   R -.-> GEP
   R -.-> GCS
   R --> B
+  R --> LD
+  OG -.-> GEP
   R --> EP
   R -.-> PE
   EP --> BC
@@ -75,6 +79,8 @@ flowchart TD
 | GuestLayout | server | [`layout.tsx`](../../layout.tsx) | Shared by every guest page. Mapped in [the guest layout map](../../README.md). |
 | ExperienceRoute | server | [`page.tsx`](./page.tsx) | Parses the address, loads the page data and the settings in parallel, and builds the view. A bad address, or an experience that is missing or guide-only, is a not-found. A failed read shows `PageError` with a retry link. |
 | generateMetadata | server | [`page.tsx`](./page.tsx) | Reads the same cached `getExperiencePage` entry for the title, description and canonical address, which carries the current slug. It reads the guest settings too, as the page does, so a failed read of either falls back to the plain title and names no canonical. Only a live experience gets a canonical address. |
+| experienceStructuredData | server | [`src/lib/pages/structuredData.ts`](../../../../lib/pages/structuredData.ts) | A plain function. The route renders its text in one `<script type="application/ld+json">`: a `Product` with the name, the head's description, the canonical address, the offers in USD (a low and high price when they differ), and `aggregateRating` only from five reviews. It reads the same data as the page and escapes `<`. The not-found and error views have none. |
+| Share image | server | [`opengraph-image.tsx`](./opengraph-image.tsx) | Its own route, a 1200 by 630 PNG with the wordmark, name and neighborhood, drawn by [`shareImage.tsx`](../../shareImage.tsx). It reads the cached `getExperiencePage` (`cacheLife('catalog')`, tag `experience:<id>`). A hidden, unknown or guide-only experience answers 404. Next.js adds the `og:image` tags, and fills `og:title`, `og:description` and the `summary_large_image` Twitter card from the head. The private-session subpage inherits the image. |
 | generateStaticParams | server | [`page.tsx`](./page.tsx) | Returns one sample address, `sample`, so the route has a static param to build from. |
 | parseExperienceAddress | server | [`src/lib/routes.ts`](../../../../lib/routes.ts) | A plain function. Splits the slug from the id. |
 | getExperiencePage | cached | [`src/server/experiencePage.ts`](../../../../server/experiencePage.ts) | `cacheLife('catalog')`, tag `experience:<id>`, plus tag `taxonomy` handed up by the cached `getFilterOptions` ([`filterOptions.ts`](../../../../server/filterOptions.ts)) read inside it. A missing experience is not cached (it switches to the `uncached` profile). Also reads the experience's rating and its newest visible reviews ([`reviewsRead.ts`](../../../../server/db/reviewsRead.ts)), so a new review clears it through the same tag. |

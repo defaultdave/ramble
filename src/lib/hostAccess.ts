@@ -42,8 +42,9 @@ export function ownedHostId(access: HostAccess): string | null {
  * several hosts gets the first they were granted (grants are read oldest first), and an owner of
  * one host and staff of another gets the owned host: the default host. `chosenHostId` moves this to
  * another host only when the caller holds a grant on it, with the role of that host's own grants;
- * otherwise it is ignored. Only the dashboard passes a choice, so every other host page and every
- * host edit acts for the default host.
+ * otherwise it is ignored. Only the dashboard passes a choice, so no other host page or action
+ * reads it. The session edit and one-off actions do not use this host: they check the posted
+ * session id against every host the caller owns.
  */
 export function hostAccessFor(
   caller: HostAccessInput,

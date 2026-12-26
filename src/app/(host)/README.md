@@ -389,7 +389,7 @@ The gate is not in the proxy or the layout. `src/proxy.ts` makes no role check: 
    - **Still limited.** Sessions, cancel, bookings, guest lists, experiences, settings, staff and every host edit ignore the choice. The pages show the default host, so the dashboard drops their links and says which host they act for.
 2. **Read.** The read runs only if a host id came out. The db function checks the role again: `requireAnyRole` for owner or staff, `requireRole` for owner.
 3. **Answer.** Signed out runs `redirect(signInHref(path))`, which returns to the same page. No host role, staff on an owner-only page, a host that is gone, or a session that is not theirs runs `notFound()`, drawn by `NotFoundNotice`, which does not say the area exists.
-4. **Actions repeat it.** Each action fetches the caller again and uses the grant's host (`chooseHostAction` takes a posted id but keeps it only when it matches a grant), so a posted host id or session id from another host changes nothing. The session edit and one-off actions check the posted id against the caller's grants in the db function instead: an owner passes for any host they own, the default or not, and ops and admin for any host.
+4. **Actions check again.** Each action fetches the caller again. Most use the default host from their grants (`chooseHostAction` takes a posted host id but keeps it only when it matches a grant), so a posted id from another host changes nothing. The session edit and one-off actions are the exception: the db function checks the posted session id against the caller's grants, so an owner passes for any host they own, the default or not, and ops and admin for any host.
 
 ## Who sees what
 

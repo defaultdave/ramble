@@ -10,7 +10,7 @@ import type {
   SessionSummary,
 } from './holds';
 import { formatPrice } from './money';
-import { lines, type PricedOption } from './pricing';
+import { lines, pricingPool, type PricedOption } from './pricing';
 import { spacesStatus } from './spaces';
 import { calendarDateFormat } from './time';
 import { zonedShortDayLabel, zonedTimeLabel } from './zonedLabels';
@@ -645,9 +645,7 @@ export type BarView =
 
 /** The lowest per-person price among the options that take a space; every option when none does. */
 export function lowestPriceMinor(offer: BookingOffer): number {
-  const paying = offer.options.filter((option) => option.usesSpace);
-  const pool = paying.length > 0 ? paying : offer.options;
-  return Math.min(...pool.map((option) => option.priceMinor));
+  return Math.min(...pricingPool(offer.options));
 }
 
 /** `availability.state` of the design doc: paused, sold out, a date chosen, or nothing chosen yet. */

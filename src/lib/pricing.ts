@@ -179,16 +179,22 @@ function spaceTakingPrices(options: readonly CardPriceOption[]): number[] {
     .map((option) => option.priceMinor);
 }
 
+/** The prices of the options that take a space; of every option when none does. */
+export function pricingPool(options: readonly CardPriceOption[]): number[] {
+  const paying = spaceTakingPrices(options);
+  return paying.length > 0
+    ? paying
+    : options.map((option) => option.priceMinor);
+}
+
 /**
- * The lowest and highest per-person price among the options that take a space, or among every option
- * when none does, as the booking bar and panel price an experience. Null when there is no option.
+ * The lowest and highest per-person price in the pricing pool, as the booking bar and panel price an
+ * experience. Null when there is no option.
  */
 export function priceRange(
   options: readonly CardPriceOption[],
 ): { lowMinor: number; highMinor: number } | null {
-  const paying = spaceTakingPrices(options);
-  const pool =
-    paying.length > 0 ? paying : options.map((option) => option.priceMinor);
+  const pool = pricingPool(options);
   if (pool.length === 0) return null;
   return { lowMinor: Math.min(...pool), highMinor: Math.max(...pool) };
 }

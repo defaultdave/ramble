@@ -25,6 +25,7 @@ import {
 // - host staff of another host, a guest, ops, admin, and nobody signed in are refused; host staff of the host read it (ops and admin have no host to read as)
 // - sessions are the scheduled ones from now on, soonest first, within the limit; past, cancelled, and other hosts' are left out
 // - bookings are confirmed and cancelled orders of kind booking, latest first, with seats counted from the lines that use a space
+// - the other hosts named are only those of the caller's own grants, and the default host is theirs
 // - a host that does not exist reads as null for its owner grant
 // - an id that is no uuid is refused before the database is asked
 // - a line that takes no space is not counted as a seat
@@ -145,6 +146,28 @@ describe('readHostDashboard', () => {
     );
     expect(own?.sessions.map((s) => s.id)).not.toContain(hostBSession.id);
     expect(own?.bookings.map((b) => b.id)).not.toContain(hostBOrder);
+  });
+
+  it('names only the caller’s own other hosts, and their default host', async () => {
+    const both = testCaller({
+      roles: [Role.HostOwner, Role.HostStaff],
+      hostIds: [parents.hostId, other.hostId],
+      hostGrants: [
+        { role: Role.HostOwner, hostId: parents.hostId },
+        { role: Role.HostStaff, hostId: other.hostId },
+      ],
+    });
+
+    const shown = await reads.readHostDashboard(both, other.hostId, now);
+    const alone = await reads.readHostDashboard(
+      owner(parents.hostId),
+      parents.hostId,
+      now,
+    );
+
+    expect(shown?.otherHosts).toEqual([{ id: parents.hostId, name: 'Host' }]);
+    expect(shown?.defaultHostId).toBe(parents.hostId);
+    expect(alone?.otherHosts).toEqual([]);
   });
 
   it.each([

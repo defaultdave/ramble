@@ -176,6 +176,12 @@ export const opsEditorialContentCopy = {
     fields: { title: 'Title', body: 'Text' },
     actions: { save: 'Save draft', publish: 'Publish' },
     publishHint: 'Publishing is final: a published version cannot be edited.',
+    confirm: {
+      heading: (document: string, version: number) =>
+        `Publish ${document}, version ${String(version)}?`,
+      submit: 'Publish this version',
+      keep: 'Keep editing',
+    },
     problems: {
       title: (max: number) => `Add a title of up to ${String(max)} characters.`,
       body: 'Check the text and each link.',

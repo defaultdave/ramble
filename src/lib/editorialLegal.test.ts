@@ -13,6 +13,7 @@ import {
   legalStartOutcome,
   parseLegalDocParam,
   parseLegalForm,
+  showsPublishConfirm,
   wantsPublish,
 } from './editorialLegal';
 import type { LegalDocument } from './legal';
@@ -24,9 +25,10 @@ import { emptyDoc, paragraphs } from './richText/paragraphs';
 // - a draft may be started only for a fixed document or a key that already has a version
 // - a draft starts from the newest version's words, and from nothing when there is none
 // - a version is found by id among its document's versions; only a draft has an editor link
-// - the form needs a known button and a title; publishing needs text in the body; a field too long to be read is refused unread
+// - the form needs a known button and a title; publishing, and asking to, need text in the body; a field too long to be read is refused unread
 // - publishing follows a save that came through and nothing else; each step's refusal ends as one outcome
 // - outcomes go to the version's editor, the document's versions, or back to the form with the fields; a started draft shows on the versions
+// - the confirm step shows only when asked for with exactly `1`, on a draft with text
 // - the audit row names the document key and version and holds no words
 
 const id = '00000000-0000-4000-8000-000000000001';
@@ -171,12 +173,19 @@ describe('parseLegalForm', () => {
     });
   });
 
-  it('refuses to publish a body with no text but saves it as a draft', () => {
+  it.each(['confirm', 'publish'])(
+    'refuses %s for a body with no text',
+    (intent) => {
+      const empty = { ...base, body: JSON.stringify(emptyDoc), intent };
+      expect(parseLegalForm(form(empty))).toEqual({
+        ok: false,
+        fields: ['body'],
+      });
+    },
+  );
+
+  it('saves a body with no text as a draft', () => {
     const empty = { ...base, body: JSON.stringify(emptyDoc) };
-    expect(parseLegalForm(form({ ...empty, intent: 'publish' }))).toEqual({
-      ok: false,
-      fields: ['body'],
-    });
     expect(parseLegalForm(form(empty)).ok).toBe(true);
   });
 
@@ -212,6 +221,7 @@ describe('what a save and its publish come to', () => {
   it.each([
     ['publish', 'saved', true],
     ['publish', 'not_a_draft', false],
+    ['confirm', 'saved', false],
     ['save', 'saved', false],
     ['save', 'not_a_draft', false],
   ] as const)(
@@ -223,6 +233,8 @@ describe('what a save and its publish come to', () => {
 
   it.each([
     ['save', { status: 'saved' }, undefined, 'saved'],
+    ['confirm', { status: 'saved' }, undefined, 'confirm'],
+    ['confirm', { status: 'not_a_draft' }, undefined, 'not_a_draft'],
     ['save', { status: 'not_a_draft' }, undefined, 'not_a_draft'],
     ['publish', { status: 'not_a_draft' }, undefined, 'not_a_draft'],
     ['publish', { status: 'saved' }, { status: 'published' }, 'published'],
@@ -258,6 +270,12 @@ describe('legalRedirect', () => {
       { id },
       { status: 'saved' },
       `/ops/editorial/legal/terms/${id}?notice=saved`,
+    ],
+    [
+      'a draft to confirm stays at its address',
+      { id },
+      { status: 'confirm' },
+      `/ops/editorial/legal/terms/${id}?confirm=1`,
     ],
     [
       'a published one shows on the versions',
@@ -303,6 +321,26 @@ describe('legalRedirect', () => {
     ],
   ] as const)('%s', (_label, editing, outcome, href) => {
     expect(legalRedirect('terms', editing, outcome)).toBe(href);
+  });
+});
+
+describe('showsPublishConfirm', () => {
+  const draft = { status: 'draft', body: paragraphs('Words.') } as const;
+
+  it.each([
+    ['1 on a draft with text', '1', draft, true],
+    ['no parameter', undefined, draft, false],
+    ['another value', 'yes', draft, false],
+    ['a repeated parameter', ['1', '1'], draft, false],
+    ['1 on a draft with no text', '1', { ...draft, body: emptyDoc }, false],
+    [
+      '1 on a published version',
+      '1',
+      { ...draft, status: 'published' } as const,
+      false,
+    ],
+  ])('for %s the step shows as expected', (_label, confirm, subject, shows) => {
+    expect(showsPublishConfirm(confirm, subject)).toBe(shows);
   });
 });
 

@@ -6,8 +6,10 @@ import {
   entryStatusLabels,
   entryStatusTones,
 } from './editorialAdmin';
+import { parseSingle } from './filters';
 import {
   LegalDocSchema,
+  isDraft,
   legalKindOf,
   type LegalDocument,
   type LegalKind,
@@ -28,6 +30,7 @@ import type { StatusTone } from './statusBadge';
 import { zonedDeadlineLabel } from './zonedLabels';
 import { defaultHostTimeZone } from './hostSetup';
 import { requiredText } from './text';
+import { z } from 'zod';
 
 // The ops legal documents (PRD-24, 50): each document has numbered versions. A new version starts
 // as a draft, a draft can be edited, and publishing makes it the current version and final.
@@ -173,7 +176,8 @@ export const legalFieldProblems = {
   body: copy.problems.body,
 } satisfies Record<LegalFormField, string>;
 
-const legalIntents = ['save', 'publish'] as const;
+/** `confirm` saves and asks again; `publish` comes only from the confirm step's button. */
+const legalIntents = ['save', 'confirm', 'publish'] as const;
 export type LegalIntent = (typeof legalIntents)[number];
 
 export type LegalForm =
@@ -207,7 +211,7 @@ export function parseLegalForm(get: FormGetter): LegalForm {
   ];
   if (!title.success || !body.success) return { ok: false, fields: failed };
   // A version with no text cannot go live.
-  if (intent === 'publish' && !hasContent(body.data)) {
+  if (intent !== 'save' && !hasContent(body.data)) {
     return { ok: false, fields: ['body'] };
   }
   return {
@@ -241,6 +245,7 @@ export type LegalOutcome =
       status:
         | 'drafted'
         | 'saved'
+        | 'confirm'
         | 'published'
         | 'not_a_draft'
         | 'superseded'
@@ -256,6 +261,7 @@ export function legalOutcomeFor(
 ): LegalOutcome {
   if (edited.status !== 'saved') return { status: 'not_a_draft' };
   if (intent === 'save') return { status: 'saved' };
+  if (intent === 'confirm') return { status: 'confirm' };
   if (published === undefined) throw new Error('The publish was not made');
   return { status: published.status };
 }
@@ -283,11 +289,25 @@ export function legalRedirect(
       return noticeHref(here, 'invalid', outcome.fields);
     case 'saved':
       return noticeHref(here, 'saved');
+    case 'confirm':
+      return `${here}?confirm=1`;
     case 'unknown_document':
       return legalAdminPath;
     default:
       return noticeHref(legalDocPath(doc), outcome.status);
   }
+}
+
+/** Whether the draft's page shows the publish confirm step in place of the editor: asked for, and publishable. */
+export function showsPublishConfirm(
+  confirm: string | string[] | undefined,
+  version: Pick<LegalDocument, 'status' | 'body'>,
+): boolean {
+  return (
+    parseSingle(confirm, z.string()) === '1' &&
+    isDraft(version.status) &&
+    hasContent(version.body)
+  );
 }
 
 // ---- Audit ----

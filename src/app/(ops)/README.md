@@ -843,7 +843,7 @@ flowchart TD
 
 ### Page copy, guide entries, legal documents, categories and neighborhoods
 
-Four more editorial areas. **Page copy** is the heading, search description, introduction and text of each category and neighborhood page, saved as a draft, published, or taken down like a help article; a term has no copy until its first save. **Guide entries** are experiences with the guide-only status: the list is the experiences list filtered to that status, and the form sets only the link-out address (required) and the affiliate address. The save reads the stored experience, replaces those two fields in its content, and goes through the experience editor's own `updateExperience`, so it has that save's rules, audit row and cache clearing. **Legal documents** list each document key with what is live and what is waiting; a document's versions are a table, a new draft starts from the newest version's words, a draft can be edited, and publishing makes it the current version and final. **Categories and neighborhoods** are two ordered lists with move up, move down, retire and bring back, a rename form (the address never changes) and an add form. A retired term stays on the experiences that already name it and cannot be newly named: the experience save reads the term with a shared lock and refuses a retired one it does not already hold, and the last term of a kind that is not retired cannot be retired. A change clears the `taxonomy` tag, which the guest filter options carry. The text editors are the only client islands, and they load only on the editor pages.
+Four more editorial areas. **Page copy** is the heading, search description, introduction and text of each category and neighborhood page, saved as a draft, published, or taken down like a help article; a term has no copy until its first save. **Guide entries** are experiences with the guide-only status: the list is the experiences list filtered to that status, and the form sets only the link-out address (required) and the affiliate address. The save reads the stored experience, replaces those two fields in its content, and goes through the experience editor's own `updateExperience`, so it has that save's rules, audit row and cache clearing. **Legal documents** list each document key with what is live and what is waiting; a document's versions are a table, a new draft starts from the newest version's words, a draft can be edited, and publishing, after a confirm step, makes it the current version and final. **Categories and neighborhoods** are two ordered lists with move up, move down, retire and bring back, a rename form (the address never changes) and an add form. A retired term stays on the experiences that already name it and cannot be newly named: the experience save reads the term with a shared lock and refuses a retired one it does not already hold, and the last term of a kind that is not retired cannot be retired. A change clears the `taxonomy` tag, which the guest filter options carry. The text editors are the only client islands, and they load only on the editor pages.
 
 ```mermaid
 flowchart TD
@@ -854,6 +854,8 @@ flowchart TD
     lp["LegalDocumentsPage<br/>/ops/editorial/legal"]:::server
     lv["LegalVersionsPage<br/>/ops/editorial/legal/doc"]:::server
     le["EditLegalDraftPage<br/>/ops/editorial/legal/doc/id"]:::server
+    ldf["LegalDraftForm"]:::server
+    lpcf["LegalPublishConfirm<br/>?confirm=1"]:::server
     tp["TaxonomyPage<br/>/ops/editorial/taxonomy"]:::server
     tn["NewTermPage<br/>/ops/editorial/taxonomy/kind/new"]:::server
     tr["RenameTermPage<br/>/ops/editorial/taxonomy/kind/id"]:::server
@@ -888,6 +890,8 @@ flowchart TD
     gf --> an6
     lv --> an6
     le --> an6
+    le --> ldf
+    le --> lpcf
     tp --> an6
     pf --> rte3
     lv --> rte3
@@ -896,6 +900,7 @@ flowchart TD
     gf --> btn5
     lv --> btn5
     le --> btn5
+    lpcf --> btn5
     tp --> btn5
     tn --> btn5
     tr --> btn5
@@ -928,10 +933,11 @@ flowchart TD
 | saveGuideLinksAction | action | [src/server/actions/editorialContent.ts](../../server/actions/editorialContent.ts) | Parses the two addresses and calls `updateGuideLinks`. |
 | LegalDocumentsPage | server | [src/app/(ops)/ops/editorial/legal/page.tsx](ops/editorial/legal/page.tsx) | Gate, then the three fixed document keys and each stored one with what is live and waiting. |
 | LegalVersionsPage | server | [src/app/(ops)/ops/editorial/legal/[doc]/page.tsx](ops/editorial/legal/%5Bdoc%5D/page.tsx) | Gate, then the versions newest first and the form that starts the next one from the newest. A key that is no document key is a 404. |
-| EditLegalDraftPage | server | [src/app/(ops)/ops/editorial/legal/[doc]/[id]/page.tsx](ops/editorial/legal/%5Bdoc%5D/%5Bid%5D/page.tsx) | Gate, then the draft. An unknown id is a 404 and a version that is final returns to the versions with a notice. |
+| EditLegalDraftPage | server | [src/app/(ops)/ops/editorial/legal/[doc]/[id]/page.tsx](ops/editorial/legal/%5Bdoc%5D/%5Bid%5D/page.tsx) | Gate, then the draft: its edit form, or with `?confirm=1` on a draft that has text the publish confirm step (`showsPublishConfirm`). An unknown id is a 404 and a version that is final returns to the versions with a notice. |
 | listLegalDocSummaries, startLegalDraft, saveLegalDraft, publishLegalDraft | server (DB) | [src/server/db/legalAdmin.ts](../../server/db/legalAdmin.ts) | Staff only. They call `legal.ts`, passing each write the builder for its audit row (`legal_document.drafted`, edited, published; the key and version, never the text), which the write puts in its own transaction, so the row exists exactly when the change does. `startLegalDraft` answers `unknown_document` and writes nothing for a key that is not a fixed document and has no version. |
 | LegalDocsList, LegalVersions, LegalDraftForm | server | [src/components/EditorialAdmin/LegalDocsList.tsx](../../components/EditorialAdmin/LegalDocsList.tsx), [LegalVersions.tsx](../../components/EditorialAdmin/LegalVersions.tsx), [LegalDraftForm.tsx](../../components/EditorialAdmin/LegalDraftForm.tsx) | The document list, the versions table, and the title and text form with save and publish. |
-| startLegalDraftAction, saveLegalDraftAction | action | [src/server/actions/editorialContent.ts](../../server/actions/editorialContent.ts) | Start a draft (only for a fixed document or a key that already has a version); save a draft, and on the publish button publish it after a save that came through. A final version or a draft below a published one is a notice. |
+| LegalPublishConfirm | server | [src/components/EditorialAdmin/LegalPublishConfirm.tsx](../../components/EditorialAdmin/LegalPublishConfirm.tsx) | Replaces the edit form: the document, version and saved title, that publishing is final, a form posting the saved title and text to `saveLegalDraftAction` with the publish intent, and a Keep editing link. |
+| startLegalDraftAction, saveLegalDraftAction | action | [src/server/actions/editorialContent.ts](../../server/actions/editorialContent.ts) | Start a draft (only for a fixed document or a key that already has a version); save a draft; the edit form's Publish button saves and goes to `?confirm=1`, and the confirm step's button publishes after a save that came through. A final version or a draft below a published one is a notice. |
 | TaxonomyPage | server | [src/app/(ops)/ops/editorial/taxonomy/page.tsx](ops/editorial/taxonomy/page.tsx) | Gate, then both lists, retired terms included. A failed read is logged and shows the lists' retry. |
 | NewTermPage, RenameTermPage | server | [src/app/(ops)/ops/editorial/taxonomy/[kind]/new/page.tsx](ops/editorial/taxonomy/%5Bkind%5D/new/page.tsx), [[kind]/[id]/page.tsx](ops/editorial/taxonomy/%5Bkind%5D/%5Bid%5D/page.tsx) | The add form and the rename form. A bad kind, and an id that is no term of the kind, are a 404. |
 | listTaxonomyForEditing | server (DB read) | [src/server/db/taxonomy.ts](../../server/db/taxonomy.ts) | Staff only; every term of a kind in list order with its state, retired ones too, up to 100, read through `listCategories` and `listNeighborhoods` with `withState`. Not audited. |

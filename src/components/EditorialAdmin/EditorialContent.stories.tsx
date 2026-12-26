@@ -4,6 +4,7 @@ import { GuideLinksForm } from './GuideLinksForm';
 import { GuidesList } from './GuidesList';
 import { LegalDocsList } from './LegalDocsList';
 import { LegalDraftForm } from './LegalDraftForm';
+import { LegalPublishConfirm } from './LegalPublishConfirm';
 import { LegalVersions } from './LegalVersions';
 import { PageCopyForm } from './PageCopyForm';
 import { PageCopyList } from './PageCopyList';
@@ -189,6 +190,10 @@ export const LegalDraftStart: Story = {
 
 export const LegalDraftWithProblems: Story = {
   render: () => <LegalDraftForm {...draftForm} problems={['title', 'body']} />,
+};
+
+export const LegalPublishConfirmStep: Story = {
+  render: () => <LegalPublishConfirm version={draftVersion} publish={noop} />,
 };
 
 export const Taxonomy: Story = {

@@ -107,7 +107,7 @@ export async function startLegalDraftAction(formData: FormData): Promise<void> {
   redirect(legalRedirect(doc, null, legalStartOutcome(result)));
 }
 
-/** The edit form of a draft: saves it, or saves it and publishes it as the button pressed says. */
+/** The edit form of a draft and its confirm step: saves, then asks to confirm or publishes, as the button pressed says. */
 export async function saveLegalDraftAction(formData: FormData): Promise<void> {
   const caller = await opsCallerOrLeave(legalAdminPath);
   const get = (name: string) => formData.get(name);

@@ -1,11 +1,7 @@
-# Ramble units: the record for P4 artifacts 2 to 7 and P5 actuals.
-# Filled at artifact 2 (2026-10-18): id, title, section, slice, priority, prd, scope, depends_on (first pass), spike, mode, phase.
-# Filled at artifact 3 (2026-10-18): complexity, uncertainty, spike (independent four-lens panel, see docs/plan/03-scores.md).
-# Artifact 4 (2026-10-19): depends_on revised by the graph review (docs/plan/04-dependency-graph.md); the critical path is computed by scripts/plan/critical-path.ts, not stored here.
-# Filled at artifact 5 (2026-10-19): execution, execution_reason (overrides of the routing matrix), review, acceptance_by_people (what, minutes).
-# Filled at artifact 6 (2026-10-20): estimate_days, three points in days (blind four-lens panel; solo estimates and every lens's figures in docs/plan/estimate-panel.json).
-# Filled later: actuals in P5.
-# This file is the record. docs/plan/02-work-breakdown.md is generated from it.
+# Ramble units: the record of each unit's scope, dependencies, scores, routing, review tier and estimate.
+# Status is not kept here. It lives on the project board: https://github.com/users/defaultdave/projects/19
+# The merge desk reads unit ids and review tiers from this file. The planning scripts and the seven plan artifacts are in the ramble-pm repo, under tools/plan/ and plan/.
+# Filled during planning, 2026-10-18 to 2026-10-20. Units added after the freeze say so in their note.
 units:
   - id: U-001
     title: "Repository setup and CI gates"
@@ -26,7 +22,6 @@ units:
     actual_days: 1
     dave_minutes: null
     tokens: null
-    status: done
     note: "Done 2026-10-21 (PR 143, main ab66611), built by an agent in one calendar day against 1 likely. Copilot review caught the vendor-SDK wrapper mapping and inline type imports; the stack-decisions cells were uncommitted when the agent branched, so U-002 carried strict-type-checked."
   - id: U-118
     title: "Merge desk and agent identity"
@@ -48,7 +43,6 @@ units:
     actual_days: 2
     dave_minutes: 120
     tokens: null
-    status: done
     note: "Added 2026-10-20 after the estimate panel; PM estimate (solo 2 / 4 / 8 in estimate-panel.json). Started 2026-10-20, ahead of the planned Oct 26 P5 start: runbook phases A (the App) and C (merge settings, integration, rulesets) done that day; phase B (scripts and workflows) and D (switch-on) remain. 2026-10-21: phase B written and tested on branch unit/U-118 (58 unit tests; a real token minted against the App); merged (PRs 134, 135; `integration` bootstrapped by PR 136). D1 done; D2 dry run passed 2026-10-21 (PRs 137 to 140, delta log). D3 done 2026-10-21: tiered auto-merge on; review command and approval window added the same day. Closed 2026-10-21: 2 elapsed days (Oct 20 to 21) against 3 likely; dave_minutes is Dave's estimate for Oct 21 only (Oct 20, the App and settings, not logged); tokens not separable, since the Oct 20 sessions mixed the plan freeze with U-118 setup"
   - id: U-002
     title: "Walking skeleton"
@@ -69,7 +63,6 @@ units:
     actual_days: 1
     dave_minutes: null
     tokens: null
-    status: done
     note: "Pattern-setter built by agents (lever 4a, DECISIONS 2026-10-20): Dave writes the pattern note into its scope manifest, and it is on the critical tier so he reads it in the promotion batch Done 2026-10-21 (PR 145 into integration, 383235a; reaches main at the next promotion). Added cacheComponents, strict-type-checked, the route table smoke, and the Vercel preview (Dave)."
   - id: U-003
     title: "Database wiring and migrations"
@@ -90,7 +83,6 @@ units:
     actual_days: null
     dave_minutes: null
     tokens: null
-    status: todo
     note: "Pattern-setter built by agents (lever 4a, DECISIONS 2026-10-20): Dave writes the pattern note into its scope manifest, and it is on the critical tier so he reads it in the promotion batch"
   - id: U-004a
     title: "Sign-in links, roles, and sessions"
@@ -111,7 +103,6 @@ units:
     actual_days: null
     dave_minutes: null
     tokens: null
-    status: todo
   - id: U-004b
     title: "Passkeys and step-up"
     section: platform
@@ -131,7 +122,6 @@ units:
     actual_days: null
     dave_minutes: null
     tokens: null
-    status: todo
   - id: U-116
     title: "Caller and role contract"
     section: platform
@@ -151,7 +141,6 @@ units:
     actual_days: null
     dave_minutes: null
     tokens: null
-    status: todo
     note: "Pattern-setter built by agents (lever 4a, DECISIONS 2026-10-20): Dave writes the pattern note into its scope manifest, and it is on the critical tier so he reads it in the promotion batch"
   - id: U-117
     title: "Rich-text format and renderer"
@@ -172,7 +161,6 @@ units:
     actual_days: null
     dave_minutes: null
     tokens: null
-    status: todo
   - id: U-005
     title: "Jobs outbox, drain route, and the pulse"
     section: platform
@@ -192,7 +180,6 @@ units:
     actual_days: null
     dave_minutes: null
     tokens: null
-    status: todo
     note: "Pattern-setter built by agents (lever 4a, DECISIONS 2026-10-20): Dave writes the pattern note into its scope manifest, and it is on the critical tier so he reads it in the promotion batch"
   - id: U-006
     title: "Email port and dev mailbox"
@@ -213,7 +200,6 @@ units:
     actual_days: null
     dave_minutes: null
     tokens: null
-    status: todo
   - id: U-007
     title: "Logging and error tracking"
     section: platform
@@ -233,7 +219,6 @@ units:
     actual_days: null
     dave_minutes: null
     tokens: null
-    status: todo
   - id: U-008a
     title: "CSP and security headers"
     section: platform
@@ -254,7 +239,6 @@ units:
     actual_days: null
     dave_minutes: null
     tokens: null
-    status: todo
     note: "Spike done 2026-10-19 (docs/adr/research/u-008a-u-009-cache-components-spike.md): the nonce CSP works on fully dynamic routes only. Dynamic route trees (checkout, manage, ops) are fully dynamic with export const instant = false and sit in their own route group with their own root layout; the nonce is never read in a shared layout. Cached routes keep a nonce-free report-only CSP."
   - id: U-008b
     title: "Rate limits and bot checks"
@@ -275,7 +259,6 @@ units:
     actual_days: null
     dave_minutes: null
     tokens: null
-    status: todo
   - id: U-009
     title: "Cache conventions and tag map"
     section: platform
@@ -296,7 +279,6 @@ units:
     actual_days: null
     dave_minutes: null
     tokens: null
-    status: todo
     note: "Spike done 2026-10-19 (same note): tags, updateTag, revalidateTag, and use cache: remote behave as designed under next start; a failing remote handler surfaces as an error in the streamed hole, so every remote read needs a try/catch fallback to Postgres. Vercel Hobby checks passed 2026-10-20 (runtime cache, tag invalidation, no cookies on guest routes)."
   - id: U-010
     title: "Storage port and photo ingest"
@@ -317,7 +299,6 @@ units:
     actual_days: null
     dave_minutes: null
     tokens: null
-    status: todo
   - id: U-011
     title: "Catalog schema and read layer"
     section: data
@@ -337,7 +318,6 @@ units:
     actual_days: null
     dave_minutes: null
     tokens: null
-    status: todo
     note: "Pattern-setter built by agents (lever 4a, DECISIONS 2026-10-20): Dave writes the pattern note into its scope manifest, and it is on the critical tier so he reads it in the promotion batch"
   - id: U-012
     title: "Sessions, templates, and allocations"
@@ -358,7 +338,6 @@ units:
     actual_days: null
     dave_minutes: null
     tokens: null
-    status: todo
   - id: U-013
     title: "Concurrency spike on Neon"
     section: data
@@ -379,7 +358,6 @@ units:
     actual_days: null
     dave_minutes: null
     tokens: null
-    status: done
     note: "Spike done 2026-10-19 (docs/adr/research/u-013-neon-concurrency-spike.md): the pooled interactive transaction under the session-row lock never oversold on Neon; the HTTP driver oversells on any check that reads other rows and is safe only with a counter column. ADR 0002 holds; no design change."
   - id: U-111
     title: "Pricing and cancellation windows"
@@ -400,7 +378,6 @@ units:
     actual_days: null
     dave_minutes: null
     tokens: null
-    status: todo
   - id: U-014a
     title: "Holds core and reserveSpaces"
     section: data
@@ -421,7 +398,6 @@ units:
     actual_days: null
     dave_minutes: null
     tokens: null
-    status: todo
   - id: U-014b
     title: "Hold rules and upkeep"
     section: data
@@ -441,7 +417,6 @@ units:
     actual_days: null
     dave_minutes: null
     tokens: null
-    status: todo
   - id: U-015
     title: "Orders, attempts, events, refunds, transfers schema"
     section: data
@@ -461,7 +436,6 @@ units:
     actual_days: null
     dave_minutes: null
     tokens: null
-    status: todo
   - id: U-016
     title: "Ledger and its views"
     section: data
@@ -482,7 +456,6 @@ units:
     actual_days: null
     dave_minutes: null
     tokens: null
-    status: todo
   - id: U-017
     title: "Gift tables and state machine"
     section: data
@@ -502,7 +475,6 @@ units:
     actual_days: null
     dave_minutes: null
     tokens: null
-    status: todo
   - id: U-018
     title: "Editorial and policy schema"
     section: data
@@ -522,7 +494,6 @@ units:
     actual_days: null
     dave_minutes: null
     tokens: null
-    status: todo
   - id: U-019
     title: "Guests, consents, and privacy"
     section: data
@@ -542,7 +513,6 @@ units:
     actual_days: null
     dave_minutes: null
     tokens: null
-    status: todo
   - id: U-020
     title: "Audit log"
     section: data
@@ -562,7 +532,6 @@ units:
     actual_days: null
     dave_minutes: null
     tokens: null
-    status: todo
   - id: U-021a
     title: "Seed script and scale fixture"
     section: data
@@ -582,7 +551,6 @@ units:
     actual_days: null
     dave_minutes: null
     tokens: null
-    status: todo
   - id: U-021b
     title: "Curated content and photo pool"
     section: data
@@ -605,7 +573,6 @@ units:
     actual_days: null
     dave_minutes: null
     tokens: null
-    status: todo
   - id: U-022
     title: "Authorization matrix test"
     section: data
@@ -625,7 +592,6 @@ units:
     actual_days: null
     dave_minutes: null
     tokens: null
-    status: todo
   - id: U-023
     title: "Token export and CSS custom properties"
     section: design-system
@@ -645,7 +611,6 @@ units:
     actual_days: 0.25
     dave_minutes: null
     tokens: null
-    status: done
     note: "Done 2026-10-22 (PR 154 into main, b919ec8): first commit 04:12 UTC, merged 04:28 UTC, so about 0.25 days against 1.5 likely (delta log). Live in production since Dave promoted ramble-cnnl6tc97 the same night."
   - id: U-024
     title: "Primitives: controls and feedback"
@@ -666,7 +631,6 @@ units:
     actual_days: null
     dave_minutes: null
     tokens: null
-    status: todo
     note: "Pattern-setter built by agents (lever 4a, DECISIONS 2026-10-20): Dave writes the pattern note into its scope manifest, and it is on the critical tier so he reads it in the promotion batch"
   - id: U-025
     title: "Primitives: content and navigation"
@@ -687,7 +651,6 @@ units:
     actual_days: null
     dave_minutes: null
     tokens: null
-    status: todo
   - id: U-026
     title: "React Aria wrappers"
     section: design-system
@@ -707,7 +670,6 @@ units:
     actual_days: null
     dave_minutes: null
     tokens: null
-    status: todo
   - id: U-027
     title: "Order summary, booking bar, booking panel"
     section: design-system
@@ -727,7 +689,6 @@ units:
     actual_days: null
     dave_minutes: null
     tokens: null
-    status: todo
   - id: U-028
     title: "Code Connect spike"
     section: design-system
@@ -748,7 +709,6 @@ units:
     actual_days: null
     dave_minutes: null
     tokens: null
-    status: done
     note: "Spike done 2026-10-19 (docs/adr/research/u-028-code-connect-spike.md). Template authoring works and parses with the CLI. Publishing is refused by Figma on the Professional plan (Organization or Enterprise only), so U-029 cannot publish unless Dave upgrades or moves the library."
   - id: U-029
     title: "Code Connect mapping"
@@ -769,7 +729,6 @@ units:
     actual_days: null
     dave_minutes: null
     tokens: null
-    status: todo
     note: "Decided 2026-10-19 (Dave, DECISIONS.md): templates stay in the repo, unpublished, because Figma refuses Code Connect writes on the Professional plan. Done means each library component has a .figma.ts template that parses with figma connect publish --dry-run; no publish step. Sized from the U-028 spike: 17 components with props, 26 icons, 2 brand, 5 internal parts."
   - id: U-030
     title: "Home page and module renderer"
@@ -790,7 +749,6 @@ units:
     actual_days: null
     dave_minutes: null
     tokens: null
-    status: todo
   - id: U-031
     title: "Browse with URL filters"
     section: catalog
@@ -810,7 +768,6 @@ units:
     actual_days: null
     dave_minutes: null
     tokens: null
-    status: todo
   - id: U-032
     title: "Zero results with ways forward"
     section: catalog
@@ -830,7 +787,6 @@ units:
     actual_days: null
     dave_minutes: null
     tokens: null
-    status: todo
   - id: U-033
     title: "Filter drawer and extra filters"
     section: catalog
@@ -850,7 +806,6 @@ units:
     actual_days: null
     dave_minutes: null
     tokens: null
-    status: todo
   - id: U-034
     title: "Keyword search"
     section: catalog
@@ -870,7 +825,6 @@ units:
     actual_days: null
     dave_minutes: null
     tokens: null
-    status: todo
   - id: U-035
     title: "Category and neighborhood pages"
     section: catalog
@@ -890,7 +844,6 @@ units:
     actual_days: null
     dave_minutes: null
     tokens: null
-    status: todo
   - id: U-036
     title: "Ramble Picks and gift guide pages"
     section: catalog
@@ -910,7 +863,6 @@ units:
     actual_days: null
     dave_minutes: null
     tokens: null
-    status: todo
   - id: U-037
     title: "Guide-only entries"
     section: catalog
@@ -930,7 +882,6 @@ units:
     actual_days: null
     dave_minutes: null
     tokens: null
-    status: todo
   - id: U-038
     title: "Help center, legal, accessibility, contact"
     section: catalog
@@ -950,7 +901,6 @@ units:
     actual_days: null
     dave_minutes: null
     tokens: null
-    status: todo
   - id: U-039
     title: "Experience page content"
     section: experience
@@ -970,7 +920,6 @@ units:
     actual_days: null
     dave_minutes: null
     tokens: null
-    status: todo
   - id: U-040
     title: "Upcoming dates and spaces left"
     section: experience
@@ -990,7 +939,6 @@ units:
     actual_days: null
     dave_minutes: null
     tokens: null
-    status: todo
   - id: U-041
     title: "Booking bar, sheet, and panel"
     section: experience
@@ -1010,7 +958,6 @@ units:
     actual_days: null
     dave_minutes: null
     tokens: null
-    status: todo
   - id: U-042
     title: "Structured data and share images"
     section: experience
@@ -1030,7 +977,6 @@ units:
     actual_days: null
     dave_minutes: null
     tokens: null
-    status: todo
   - id: U-043
     title: "Private session request"
     section: experience
@@ -1050,7 +996,6 @@ units:
     actual_days: null
     dave_minutes: null
     tokens: null
-    status: todo
   - id: U-044
     title: "Review display"
     section: experience
@@ -1070,7 +1015,6 @@ units:
     actual_days: null
     dave_minutes: null
     tokens: null
-    status: todo
   - id: U-045a
     title: "Payments port and fake adapter"
     section: checkout
@@ -1090,7 +1034,6 @@ units:
     actual_days: null
     dave_minutes: null
     tokens: null
-    status: todo
   - id: U-045b
     title: "Fake payment UI and event simulator"
     section: checkout
@@ -1110,7 +1053,6 @@ units:
     actual_days: null
     dave_minutes: null
     tokens: null
-    status: todo
   - id: U-046
     title: "Stripe Connect adapter"
     section: checkout
@@ -1130,7 +1072,6 @@ units:
     actual_days: null
     dave_minutes: null
     tokens: null
-    status: todo
   - id: U-047a
     title: "startPayment action"
     section: checkout
@@ -1151,7 +1092,6 @@ units:
     actual_days: null
     dave_minutes: null
     tokens: null
-    status: todo
   - id: U-047b
     title: "Checkout page"
     section: checkout
@@ -1171,7 +1111,6 @@ units:
     actual_days: null
     dave_minutes: null
     tokens: null
-    status: todo
   - id: U-048
     title: "Webhook intake and the event table"
     section: checkout
@@ -1192,7 +1131,6 @@ units:
     actual_days: null
     dave_minutes: null
     tokens: null
-    status: todo
   - id: U-049
     title: "confirmOrder for bookings"
     section: checkout
@@ -1213,7 +1151,6 @@ units:
     actual_days: null
     dave_minutes: null
     tokens: null
-    status: todo
   - id: U-109
     title: "Refund path in confirmOrder"
     section: checkout
@@ -1233,7 +1170,6 @@ units:
     actual_days: null
     dave_minutes: null
     tokens: null
-    status: todo
   - id: U-106
     title: "Paying-hold lapse job"
     section: checkout
@@ -1253,7 +1189,6 @@ units:
     actual_days: null
     dave_minutes: null
     tokens: null
-    status: todo
   - id: U-050
     title: "Confirmation page and order status"
     section: checkout
@@ -1273,7 +1208,6 @@ units:
     actual_days: null
     dave_minutes: null
     tokens: null
-    status: todo
   - id: U-051
     title: "Checkout failure states"
     section: checkout
@@ -1293,7 +1227,6 @@ units:
     actual_days: null
     dave_minutes: null
     tokens: null
-    status: todo
   - id: U-052
     title: "Payment race and idempotency tests"
     section: checkout
@@ -1313,7 +1246,6 @@ units:
     actual_days: null
     dave_minutes: null
     tokens: null
-    status: todo
   - id: U-053
     title: "Checkout script inventory and PCI"
     section: checkout
@@ -1333,7 +1265,6 @@ units:
     actual_days: null
     dave_minutes: null
     tokens: null
-    status: todo
   - id: U-054
     title: "Booking emails"
     section: post-booking
@@ -1353,7 +1284,6 @@ units:
     actual_days: null
     dave_minutes: null
     tokens: null
-    status: todo
   - id: U-055
     title: "Manage booking and cancelBooking"
     section: post-booking
@@ -1373,7 +1303,6 @@ units:
     actual_days: null
     dave_minutes: null
     tokens: null
-    status: todo
   - id: U-056
     title: "Refund processing"
     section: post-booking
@@ -1393,7 +1322,6 @@ units:
     actual_days: null
     dave_minutes: null
     tokens: null
-    status: todo
   - id: U-057
     title: "Move a booking"
     section: post-booking
@@ -1413,7 +1341,6 @@ units:
     actual_days: null
     dave_minutes: null
     tokens: null
-    status: todo
   - id: U-058
     title: "Reminder emails"
     section: post-booking
@@ -1433,7 +1360,6 @@ units:
     actual_days: null
     dave_minutes: null
     tokens: null
-    status: todo
   - id: U-059
     title: "Session cancellation fan-out"
     section: post-booking
@@ -1453,7 +1379,6 @@ units:
     actual_days: null
     dave_minutes: null
     tokens: null
-    status: todo
   - id: U-060
     title: "Review invites, collection, and storage"
     section: post-booking
@@ -1473,7 +1398,6 @@ units:
     actual_days: null
     dave_minutes: null
     tokens: null
-    status: todo
   - id: U-061
     title: "Review moderation basics"
     section: post-booking
@@ -1493,7 +1417,6 @@ units:
     actual_days: null
     dave_minutes: null
     tokens: null
-    status: todo
   - id: U-107
     title: "Guest account: my bookings"
     section: post-booking
@@ -1513,7 +1436,6 @@ units:
     actual_days: null
     dave_minutes: null
     tokens: null
-    status: todo
   - id: U-062a
     title: "purchaseGift and the gift-purchase confirm"
     section: gifting
@@ -1533,7 +1455,6 @@ units:
     actual_days: null
     dave_minutes: null
     tokens: null
-    status: todo
   - id: U-062b
     title: "Gift checkout and gift-scheduled pages"
     section: gifting
@@ -1553,7 +1474,6 @@ units:
     actual_days: null
     dave_minutes: null
     tokens: null
-    status: todo
   - id: U-063
     title: "Gift delivery"
     section: gifting
@@ -1573,7 +1493,6 @@ units:
     actual_days: null
     dave_minutes: null
     tokens: null
-    status: todo
   - id: U-064a
     title: "redeemGift and the redemption confirm"
     section: gifting
@@ -1593,7 +1512,6 @@ units:
     actual_days: null
     dave_minutes: null
     tokens: null
-    status: todo
   - id: U-064b
     title: "Gift redemption page"
     section: gifting
@@ -1613,7 +1531,6 @@ units:
     actual_days: null
     dave_minutes: null
     tokens: null
-    status: todo
   - id: U-065a
     title: "Gift exchange: confirm branch"
     section: gifting
@@ -1633,7 +1550,6 @@ units:
     actual_days: null
     dave_minutes: null
     tokens: null
-    status: todo
   - id: U-065b
     title: "Gift exchange: page and top-up"
     section: gifting
@@ -1653,7 +1569,6 @@ units:
     actual_days: null
     dave_minutes: null
     tokens: null
-    status: todo
   - id: U-066a
     title: "Gift expiry and buyer refunds"
     section: gifting
@@ -1673,7 +1588,6 @@ units:
     actual_days: null
     dave_minutes: null
     tokens: null
-    status: todo
   - id: U-066b
     title: "Gift reinstatement"
     section: gifting
@@ -1693,7 +1607,6 @@ units:
     actual_days: null
     dave_minutes: null
     tokens: null
-    status: todo
   - id: U-067
     title: "Host shell and access"
     section: host
@@ -1713,7 +1626,6 @@ units:
     actual_days: null
     dave_minutes: null
     tokens: null
-    status: todo
   - id: U-068
     title: "Publish a week and edit sessions"
     section: host
@@ -1736,7 +1648,6 @@ units:
     actual_days: null
     dave_minutes: null
     tokens: null
-    status: todo
   - id: U-069
     title: "Guest lists"
     section: host
@@ -1756,7 +1667,6 @@ units:
     actual_days: null
     dave_minutes: null
     tokens: null
-    status: todo
   - id: U-070
     title: "Host cancels or retimes a booked session"
     section: host
@@ -1776,7 +1686,6 @@ units:
     actual_days: null
     dave_minutes: null
     tokens: null
-    status: todo
   - id: U-071
     title: "Statements and payouts"
     section: host
@@ -1796,7 +1705,6 @@ units:
     actual_days: null
     dave_minutes: null
     tokens: null
-    status: todo
   - id: U-072
     title: "Host staff access"
     section: host
@@ -1816,7 +1724,6 @@ units:
     actual_days: null
     dave_minutes: null
     tokens: null
-    status: todo
   - id: U-073
     title: "Ops shell, passkeys, and audit wiring"
     section: ops
@@ -1836,7 +1743,6 @@ units:
     actual_days: null
     dave_minutes: null
     tokens: null
-    status: todo
   - id: U-112
     title: "Ops staff and roles admin"
     section: ops
@@ -1856,7 +1762,6 @@ units:
     actual_days: null
     dave_minutes: null
     tokens: null
-    status: todo
   - id: U-074a
     title: "Host setup"
     section: ops
@@ -1876,7 +1781,6 @@ units:
     actual_days: null
     dave_minutes: null
     tokens: null
-    status: todo
   - id: U-074b
     title: "Experience editor"
     section: ops
@@ -1896,7 +1800,6 @@ units:
     actual_days: null
     dave_minutes: null
     tokens: null
-    status: todo
   - id: U-074c
     title: "Availability setup"
     section: ops
@@ -1919,7 +1822,6 @@ units:
     actual_days: null
     dave_minutes: null
     tokens: null
-    status: todo
   - id: U-075
     title: "Experience review and approval"
     section: ops
@@ -1939,7 +1841,6 @@ units:
     actual_days: null
     dave_minutes: null
     tokens: null
-    status: todo
   - id: U-076a
     title: "Editorial editing and publish"
     section: ops
@@ -1959,7 +1860,6 @@ units:
     actual_days: null
     dave_minutes: null
     tokens: null
-    status: todo
   - id: U-076b
     title: "Home and collections admin"
     section: ops
@@ -1979,7 +1879,6 @@ units:
     actual_days: null
     dave_minutes: null
     tokens: null
-    status: todo
   - id: U-076c
     title: "Pages and documents admin"
     section: ops
@@ -1999,7 +1898,6 @@ units:
     actual_days: null
     dave_minutes: null
     tokens: null
-    status: todo
   - id: U-077
     title: "Bookings, cancellations, and refunds"
     section: ops
@@ -2019,7 +1917,6 @@ units:
     actual_days: null
     dave_minutes: null
     tokens: null
-    status: todo
   - id: U-113
     title: "Ops gift support"
     section: ops
@@ -2039,7 +1936,6 @@ units:
     actual_days: null
     dave_minutes: null
     tokens: null
-    status: todo
   - id: U-108
     title: "Ops session management"
     section: ops
@@ -2059,7 +1955,6 @@ units:
     actual_days: null
     dave_minutes: null
     tokens: null
-    status: todo
   - id: U-078
     title: "Settings and ops switches"
     section: ops
@@ -2079,7 +1974,6 @@ units:
     actual_days: null
     dave_minutes: null
     tokens: null
-    status: todo
   - id: U-079a
     title: "Weekly release and transfer events"
     section: ops
@@ -2099,7 +1993,6 @@ units:
     actual_days: null
     dave_minutes: null
     tokens: null
-    status: todo
   - id: U-079b
     title: "Reconciliation and close-out"
     section: ops
@@ -2119,7 +2012,6 @@ units:
     actual_days: null
     dave_minutes: null
     tokens: null
-    status: todo
   - id: U-080
     title: "Finance export"
     section: ops
@@ -2139,7 +2031,6 @@ units:
     actual_days: null
     dave_minutes: null
     tokens: null
-    status: todo
   - id: U-110
     title: "Money-held view"
     section: ops
@@ -2159,7 +2050,6 @@ units:
     actual_days: null
     dave_minutes: null
     tokens: null
-    status: todo
   - id: U-081
     title: "Dispute record"
     section: ops
@@ -2179,7 +2069,6 @@ units:
     actual_days: null
     dave_minutes: null
     tokens: null
-    status: todo
   - id: U-082
     title: "Spreadsheet import"
     section: ops
@@ -2199,7 +2088,6 @@ units:
     actual_days: null
     dave_minutes: null
     tokens: null
-    status: todo
   - id: U-083a
     title: "Support queue"
     section: ops
@@ -2220,7 +2108,6 @@ units:
     actual_days: null
     dave_minutes: null
     tokens: null
-    status: todo
   - id: U-083b
     title: "Private requests queue"
     section: ops
@@ -2240,7 +2127,6 @@ units:
     actual_days: null
     dave_minutes: null
     tokens: null
-    status: todo
   - id: U-084
     title: "Trust and safety"
     section: ops
@@ -2260,7 +2146,6 @@ units:
     actual_days: null
     dave_minutes: null
     tokens: null
-    status: todo
   - id: U-085
     title: "Privacy requests"
     section: ops
@@ -2280,7 +2165,6 @@ units:
     actual_days: null
     dave_minutes: null
     tokens: null
-    status: todo
   - id: U-086
     title: "Events table and beacons"
     section: measurement
@@ -2300,7 +2184,6 @@ units:
     actual_days: null
     dave_minutes: null
     tokens: null
-    status: todo
   - id: U-087
     title: "Attribution capture"
     section: measurement
@@ -2320,7 +2203,6 @@ units:
     actual_days: null
     dave_minutes: null
     tokens: null
-    status: todo
   - id: U-088
     title: "Investor report and funnel"
     section: measurement
@@ -2340,7 +2222,6 @@ units:
     actual_days: null
     dave_minutes: null
     tokens: null
-    status: todo
   - id: U-089
     title: "Web-vitals field data"
     section: measurement
@@ -2360,7 +2241,6 @@ units:
     actual_days: null
     dave_minutes: null
     tokens: null
-    status: todo
   - id: U-090
     title: "Live dashboard and cohorts"
     section: measurement
@@ -2380,7 +2260,6 @@ units:
     actual_days: null
     dave_minutes: null
     tokens: null
-    status: todo
   - id: U-091
     title: "Address scheme and slug history"
     section: seo
@@ -2400,7 +2279,6 @@ units:
     actual_days: null
     dave_minutes: null
     tokens: null
-    status: todo
   - id: U-092
     title: "Sitemaps, robots, and crawler checks"
     section: seo
@@ -2420,7 +2298,6 @@ units:
     actual_days: null
     dave_minutes: null
     tokens: null
-    status: todo
   - id: U-093
     title: "Redirect map and guide import"
     section: seo
@@ -2446,7 +2323,6 @@ units:
     actual_days: null
     dave_minutes: null
     tokens: null
-    status: todo
   - id: U-094a
     title: "Post-launch redirect fixes"
     section: seo
@@ -2466,7 +2342,6 @@ units:
     actual_days: null
     dave_minutes: null
     tokens: null
-    status: todo
   - id: U-094b
     title: "Decommission the old site"
     section: seo
@@ -2487,7 +2362,6 @@ units:
     actual_days: null
     dave_minutes: null
     tokens: null
-    status: todo
   - id: U-095
     title: "Lighthouse budgets and lab runs"
     section: launch
@@ -2507,7 +2381,6 @@ units:
     actual_days: null
     dave_minutes: null
     tokens: null
-    status: todo
   - id: U-096
     title: "Load test"
     section: launch
@@ -2531,7 +2404,6 @@ units:
     actual_days: null
     dave_minutes: null
     tokens: null
-    status: todo
   - id: U-097
     title: "Uptime, heartbeats, SLO, synthetic booking"
     section: launch
@@ -2554,7 +2426,6 @@ units:
     actual_days: null
     dave_minutes: null
     tokens: null
-    status: todo
   - id: U-114
     title: "Synthetic booking isolation"
     section: launch
@@ -2574,7 +2445,6 @@ units:
     actual_days: null
     dave_minutes: null
     tokens: null
-    status: todo
   - id: U-098
     title: "Backups and restore rehearsal"
     section: launch
@@ -2594,7 +2464,6 @@ units:
     actual_days: null
     dave_minutes: null
     tokens: null
-    status: todo
   - id: U-099
     title: "Runbooks and rehearsal"
     section: launch
@@ -2617,7 +2486,6 @@ units:
     actual_days: null
     dave_minutes: null
     tokens: null
-    status: todo
   - id: U-115
     title: "Launch cutover runbook and rehearsal"
     section: launch
@@ -2640,7 +2508,6 @@ units:
     actual_days: null
     dave_minutes: null
     tokens: null
-    status: todo
   - id: U-100
     title: "Accessibility pass"
     section: launch
@@ -2661,7 +2528,6 @@ units:
     actual_days: null
     dave_minutes: null
     tokens: null
-    status: todo
   - id: U-101
     title: "Device matrix and wallets"
     section: launch
@@ -2684,7 +2550,6 @@ units:
     actual_days: null
     dave_minutes: null
     tokens: null
-    status: todo
   - id: U-102
     title: "Scanning and secrets"
     section: launch
@@ -2704,7 +2569,6 @@ units:
     actual_days: null
     dave_minutes: null
     tokens: null
-    status: todo
   - id: U-103
     title: "Staged releases and freeze rule"
     section: launch
@@ -2727,7 +2591,6 @@ units:
     actual_days: null
     dave_minutes: null
     tokens: null
-    status: todo
   - id: U-104
     title: "Launch readiness review"
     section: launch
@@ -2748,7 +2611,6 @@ units:
     actual_days: null
     dave_minutes: null
     tokens: null
-    status: todo
   - id: U-105
     title: "Booking-path smoke and nightly suite"
     section: launch
@@ -2768,7 +2630,6 @@ units:
     actual_days: null
     dave_minutes: null
     tokens: null
-    status: todo
   - id: U-119
     title: "Vercel Analytics and Speed Insights"
     section: measurement
@@ -2788,7 +2649,6 @@ units:
     actual_days: null
     dave_minutes: null
     tokens: null
-    status: todo
     note: "Added 2026-10-22 after the freeze at Dave's request (DECISIONS, delta log); PM estimate, not panelled. Overrides ADR 0007's no-third-party-analytics line for the guest pages only"
   - id: U-120
     title: "Sign-in screens"
@@ -2809,7 +2669,6 @@ units:
     actual_days: null
     dave_minutes: null
     tokens: null
-    status: todo
     note: "Added 2026-11-10 by the MVP re-plan (NEW-1 in ramble-pm drafts/mvp-replan-2026-11-10.md; DECISIONS, delta log); PM estimate, not panelled"
   - id: U-121
     title: "Ops admin UI kit"
@@ -2830,7 +2689,6 @@ units:
     actual_days: null
     dave_minutes: null
     tokens: null
-    status: todo
     note: "Added 2026-11-10 by the MVP re-plan (NEW-2 in ramble-pm drafts/mvp-replan-2026-11-10.md; DECISIONS, delta log), issue 910; PM estimate, not panelled"
   - id: U-122
     title: "Rolling session horizon"
@@ -2851,7 +2709,6 @@ units:
     actual_days: null
     dave_minutes: null
     tokens: null
-    status: todo
     note: "Added 2026-11-10 by the MVP re-plan (NEW-3 in ramble-pm drafts/mvp-replan-2026-11-10.md; DECISIONS, delta log); PM estimate, not panelled"
   - id: U-123
     title: "Test-site console"
@@ -2872,7 +2729,6 @@ units:
     actual_days: null
     dave_minutes: null
     tokens: null
-    status: todo
     note: "Added 2026-11-10 by the MVP re-plan (NEW-4 in ramble-pm drafts/mvp-replan-2026-11-10.md; DECISIONS, delta log); PM estimate, not panelled"
   - id: U-124
     title: "Reset demo data"
@@ -2893,7 +2749,6 @@ units:
     actual_days: null
     dave_minutes: null
     tokens: null
-    status: todo
     note: "Added 2026-11-10 by the MVP re-plan (NEW-5 in ramble-pm drafts/mvp-replan-2026-11-10.md; DECISIONS, delta log); PM estimate, not panelled"
   - id: U-125
     title: "Host listings and settings"
@@ -2914,7 +2769,6 @@ units:
     actual_days: null
     dave_minutes: null
     tokens: null
-    status: todo
     note: "Added 2026-11-10 by the MVP re-plan (NEW-6 in ramble-pm drafts/mvp-replan-2026-11-10.md; DECISIONS, delta log); PM estimate, not panelled"
   - id: U-126
     title: "Ops dashboard"
@@ -2935,7 +2789,6 @@ units:
     actual_days: null
     dave_minutes: null
     tokens: null
-    status: todo
     note: "Added 2026-11-10 by the MVP re-plan (NEW-7 in ramble-pm drafts/mvp-replan-2026-11-10.md; DECISIONS, delta log); PM estimate, not panelled"
   - id: U-127
     title: "Host profile page"
@@ -2956,7 +2809,6 @@ units:
     actual_days: null
     dave_minutes: null
     tokens: null
-    status: todo
     note: "Added 2026-11-10 by the MVP re-plan (NEW-8 in ramble-pm drafts/mvp-replan-2026-11-10.md; DECISIONS, delta log); PM estimate, not panelled"
   - id: U-129
     title: "Image underlay spike: the cached card photo under the gallery lead"
@@ -2977,7 +2829,6 @@ units:
     actual_days: null
     dave_minutes: null
     tokens: null
-    status: todo
     note: "Added 2026-11-14 from the image audit (IMG-I in ramble-pm audits/images-2026-11-14.md; DECISIONS 2026-11-14); PM estimate, not panelled"
   - id: U-128
     title: "Text dictionary, phase 0: scaffold, lint, contract test"
@@ -2998,7 +2849,6 @@ units:
     actual_days: null
     dave_minutes: null
     tokens: null
-    status: todo
     note: "Added 2026-11-14 (text dictionary, ramble-pm drafts/dictionary-design-2026-11.md; DECISIONS 2026-11-14); PM estimate, not panelled"
   - id: U-130
     title: "Guest sign-in link on screen while email is off"
@@ -3019,5 +2869,4 @@ units:
     actual_days: null
     dave_minutes: null
     tokens: null
-    status: todo
     note: "Added 2026-11-16 (guest sign-in without email, issue 989; DECISIONS 2026-11-16); PM estimate, not panelled"

@@ -10,6 +10,7 @@ import {
   MAX_UNIT_PRICE_MINOR,
   perPersonAmount,
   PPM,
+  priceRange,
   taxMinor,
   taxRatePpm,
   type PricedOption,
@@ -428,6 +429,33 @@ describe('cardPriceLabel', () => {
     ],
   ])('%s', (_name, options, label) => {
     expect(cardPriceLabel(options)).toBe(label);
+  });
+});
+
+describe('priceRange', () => {
+  const option = (priceMinor: number, usesSpace = true) => ({
+    priceMinor,
+    usesSpace,
+  });
+
+  it.each([
+    ['no option', [], null],
+    ['one price', [option(8500)], [8500, 8500]],
+    ['two prices', [option(8500), option(1250)], [1250, 8500]],
+    [
+      'a free option that takes no space beside a paid one',
+      [option(0, false), option(4500)],
+      [4500, 4500],
+    ],
+    [
+      'only options that take no space',
+      [option(900, false), option(0, false)],
+      [0, 900],
+    ],
+  ])('%s', (_name, options, range) => {
+    expect(priceRange(options)).toEqual(
+      range && { lowMinor: range[0], highMinor: range[1] },
+    );
   });
 });
 

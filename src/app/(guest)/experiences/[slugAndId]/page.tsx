@@ -11,8 +11,10 @@ import {
   fallbackTitle,
   notFoundTitle,
 } from '@/lib/pages/experience';
+import { experienceStructuredData } from '@/lib/pages/structuredData';
 import { experiencePath, parseExperienceAddress } from '@/lib/routes';
 import { experienceCanonicalPath, pageMetadata } from '@/lib/seo';
+import { env } from '@/server/env';
 import { getExperiencePage } from '@/server/experiencePage';
 import { rethrowOrLog } from '@/server/monitoring/rethrowOrLog';
 import { getCachedGuestSettings } from '@/server/siteSettings';
@@ -53,6 +55,7 @@ export default async function ExperienceRoute({
   if (!address) notFound();
 
   let view;
+  let structuredData;
   try {
     const [data, settings] = await Promise.all([
       getExperiencePage(address.id),
@@ -65,6 +68,7 @@ export default async function ExperienceRoute({
           bookingsPaused: settings.bookingsPaused,
         })
       : null;
+    structuredData = experienceStructuredData(data, env.APP_URL);
   } catch (error) {
     rethrowOrLog('The experience page could not be read', error);
     return (
@@ -79,30 +83,38 @@ export default async function ExperienceRoute({
 
   if (!view) notFound();
   return (
-    <ExperiencePage
-      view={view}
-      dates={
-        <Suspense fallback={<UpcomingSessionsSkeleton />}>
-          <UpcomingSessionsContent
-            upcoming={view.upcoming}
-            searchParams={searchParams}
-            retryHref={experiencePath(address)}
-          />
-        </Suspense>
-      }
-      booking={
-        <Suspense
-          fallback={
-            <BookingSlots bar={null} panel={<BookingPanelSkeleton />} />
-          }
-        >
-          <BookingContent
-            basics={view.booking}
-            searchParams={searchParams}
-            retryHref={experiencePath(address)}
-          />
-        </Suspense>
-      }
-    />
+    <>
+      {structuredData === null ? null : (
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: structuredData }}
+        />
+      )}
+      <ExperiencePage
+        view={view}
+        dates={
+          <Suspense fallback={<UpcomingSessionsSkeleton />}>
+            <UpcomingSessionsContent
+              upcoming={view.upcoming}
+              searchParams={searchParams}
+              retryHref={experiencePath(address)}
+            />
+          </Suspense>
+        }
+        booking={
+          <Suspense
+            fallback={
+              <BookingSlots bar={null} panel={<BookingPanelSkeleton />} />
+            }
+          >
+            <BookingContent
+              basics={view.booking}
+              searchParams={searchParams}
+              retryHref={experiencePath(address)}
+            />
+          </Suspense>
+        }
+      />
+    </>
   );
 }

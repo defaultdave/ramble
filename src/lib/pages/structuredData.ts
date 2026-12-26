@@ -25,6 +25,22 @@ function offersFor(amounts: readonly number[]) {
       };
 }
 
+export type ShareImageContent = {
+  eyebrow?: string;
+  title: string;
+  detail?: string;
+};
+
+/** What the experience's share image names, or null for nothing there and for a guide entry. */
+export function experienceShareContent(
+  data: Pick<ExperiencePageInput, 'experience' | 'place'> | null,
+): ShareImageContent | null {
+  if (data === null || experienceCanonicalPath(data.experience) === null) {
+    return null;
+  }
+  return { title: data.experience.name, detail: data.place.neighborhood.name };
+}
+
 /**
  * The text of the experience page's `application/ld+json` block, or null when the page describes no
  * product: nothing there, a guide entry, or nothing to charge.

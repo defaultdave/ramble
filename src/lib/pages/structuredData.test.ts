@@ -6,7 +6,10 @@ import {
 } from '../../../tests/support/fixtures/experience';
 import type { GuestExperience } from '../catalog';
 import type { Rating } from '../rating';
-import { experienceStructuredData } from './structuredData';
+import {
+  experienceShareContent,
+  experienceStructuredData,
+} from './structuredData';
 
 // Behaviours under test, one per decision, branch or risk:
 // - the block is a Product with its name, description, and canonical address on the site
@@ -14,6 +17,7 @@ import { experienceStructuredData } from './structuredData';
 // - the rating is there from five reviews, with the page's average and count, and absent otherwise
 // - nothing there, a guide entry, and an experience with no price have no block
 // - a host's text cannot close the script element or add markup, and reads back unchanged
+// - the share image names a live experience and its neighborhood, and nothing for a missing one or a guide entry
 
 const appUrl = 'https://ramble.example';
 
@@ -115,5 +119,23 @@ describe('experienceStructuredData', () => {
 
     expect(block).not.toContain('<');
     expect(parsed(data)).toMatchObject({ name: text, description: text });
+  });
+});
+
+describe('experienceShareContent', () => {
+  it.each([
+    {
+      shown: 'a live experience',
+      data: source(),
+      expected: { title: 'Sunset kayak on the Hudson', detail: 'Tribeca' },
+    },
+    { shown: 'a missing experience', data: null, expected: null },
+    {
+      shown: 'a guide entry',
+      data: source({ status: 'guide_only' }),
+      expected: null,
+    },
+  ])('answers for $shown', ({ data, expected }) => {
+    expect(experienceShareContent(data)).toEqual(expected);
   });
 });

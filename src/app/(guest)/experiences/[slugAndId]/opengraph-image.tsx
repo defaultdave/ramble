@@ -1,6 +1,6 @@
 import { shareImageCopy } from '@/lib/copy/meta';
+import { experienceShareContent } from '@/lib/pages/structuredData';
 import { parseExperienceAddress } from '@/lib/routes';
-import { experienceCanonicalPath } from '@/lib/seo';
 import { getExperiencePage } from '@/server/experiencePage';
 import {
   shareImage,
@@ -19,11 +19,5 @@ export default async function ExperienceShareImage({
 }) {
   const address = parseExperienceAddress((await params).slugAndId);
   const data = address ? await getExperiencePage(address.id) : null;
-  // A guide entry has no experience page, so it has no image here either.
-  const shown = data && experienceCanonicalPath(data.experience) !== null;
-  return shareImage(
-    shown
-      ? { title: data.experience.name, detail: data.place.neighborhood.name }
-      : null,
-  );
+  return shareImage(experienceShareContent(data));
 }

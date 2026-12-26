@@ -1,5 +1,6 @@
 import { ImageResponse } from 'next/og';
 import { shareImageCopy } from '@/lib/copy/meta';
+import type { ShareImageContent } from '@/lib/pages/structuredData';
 
 export const shareImageSize = { width: 1200, height: 630 };
 export const shareImageContentType = 'image/png';
@@ -11,12 +12,6 @@ const color = {
   text: '#211a16',
   secondary: '#5c5048',
   brand: '#a3321f',
-};
-
-export type ShareImageContent = {
-  eyebrow?: string;
-  title: string;
-  detail?: string;
 };
 
 const clamped = (lines: number) => ({

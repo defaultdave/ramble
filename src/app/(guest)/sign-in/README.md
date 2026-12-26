@@ -175,7 +175,7 @@ flowchart TD
 | Component | Kind | File | Notes |
 | --- | --- | --- | --- |
 | AccountPage | server | `src/app/(guest)/account/page.tsx` | `/account`. Title "My bookings", noindex. Suspense fallback: `PageHeading` with a text skeleton. |
-| AccountContent | streamed | `src/app/(guest)/account/AccountContent.tsx` | The page is the gate, not the layout: a layout does not render again on a client navigation. Signed out: `redirect(signInHref('/account'))`. |
+| AccountContent | streamed | `src/app/(guest)/account/AccountContent.tsx` | The page is the gate, not the layout: a layout does not render again on a client navigation. Awaits `connection()` first, so a runtime prefetch stops before the caller's session check reads the clock. Signed out: `redirect(signInHref('/account'))`. |
 | loadAccountBookings() | server | `src/server/accountBookings.ts` | Pure library. Calls `getCaller()`; no user id returns `signed_out`. Otherwise reads the rows, builds each manage token at the order's current version, returns the view. |
 | getCaller() and callerForHeaders() | server | `src/server/auth/caller.ts` | Pure library. Reads the session, drops it if past its idle deadline or 8 hour ceiling, moves the idle deadline forward (at most once a minute), reads `role_grants`, and builds the caller. |
 | readAccountBookings(caller, now) | server | `src/server/db/accountBookings.ts` | Pure library. Joins orders to guests to auth users on the email address, only where `email_verified` is true. Upcoming first, soonest first, then past, latest first, capped at 100. |

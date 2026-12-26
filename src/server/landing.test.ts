@@ -7,7 +7,9 @@ import { makeDriverError } from '../../tests/support/driverError';
 // Behaviours under test, one per decision, branch or risk:
 // - a known category or neighborhood is read with the editorial profile, tagged with its own tag and the names, and returns its name and published copy
 // - a page with no published copy still has its name and a null copy
-// - a slug the catalog does not have for the kind answers null with the uncached profile and reads no copy
+// - a slug the catalog does not have for the kind answers null from the names alone: nothing uncached, no page tag, no copy read
+// - a name that goes away between the check and the cached read answers null, still nothing uncached
+// - a failed read of the names throws, so it is never a not-found
 // - a malformed slug answers null before the cache or the database is asked
 // - editing a page's copy publishes the tag its entry carries
 // - a failed copy read throws only the kind of the failure, never the query or its values
@@ -56,11 +58,13 @@ describe('getLandingData', () => {
       });
 
       expect(db.copy).toHaveBeenCalledExactlyOnceWith(kind, slug);
-      expect(cache.life.mock.calls.flat()).toEqual(['editorial', 'editorial']);
-      expect(cache.tag.mock.calls.flat().sort()).toEqual([tag, 'taxonomy']);
-      expect(cache.tag.mock.calls.flat()).toHaveLength(
-        cacheEntryTagCounts.landing,
+      expect(new Set(cache.life.mock.calls.flat())).toEqual(
+        new Set(['editorial']),
       );
+      // The mocks have no cache, so the names are read once by the check and once by the entry.
+      const tags = [...new Set(cache.tag.mock.calls.flat())];
+      expect(tags.sort()).toEqual([tag, 'taxonomy']);
+      expect(tags).toHaveLength(cacheEntryTagCounts.landing);
     },
   );
 
@@ -73,19 +77,40 @@ describe('getLandingData', () => {
     });
   });
 
+  // An uncached read on the way to the not-found is what answered 500 in production.
   it.each([
     ['category', 'dumbo'],
     ['neighborhood', 'cooking'],
     ['neighborhood', 'no-such-place'],
   ] as const)(
-    'answers null for %s %j, uncached, without a copy read',
+    'answers null for %s %j from the names alone, with nothing uncached',
     async (kind, slug) => {
       await expect(getLandingData(kind, slug)).resolves.toBeNull();
 
-      expect(cache.life.mock.calls.flat().at(-1)).toBe('uncached');
+      expect(cache.life.mock.calls.flat()).toEqual(['editorial']);
+      expect(cache.tag.mock.calls.flat()).toEqual(['taxonomy']);
       expect(db.copy).not.toHaveBeenCalled();
     },
   );
+
+  it('answers null, with nothing uncached, when the name goes away between the check and the read', async () => {
+    db.categories
+      .mockResolvedValueOnce([{ id: '1', slug: 'cooking', name: 'Cooking' }])
+      .mockResolvedValue([]);
+
+    await expect(getLandingData('category', 'cooking')).resolves.toBeNull();
+
+    expect(cache.life.mock.calls.flat()).not.toContain('uncached');
+    expect(db.copy).not.toHaveBeenCalled();
+  });
+
+  it('throws when the names cannot be read, so the page is not a not-found', async () => {
+    db.categories.mockRejectedValue(driverError);
+
+    await expect(getLandingData('category', 'cooking')).rejects.toThrow(
+      'Filter options read failed: Error',
+    );
+  });
 
   it.each(['Not A Slug', 'not_a_slug', ''])(
     'answers null for the malformed slug %j without touching the cache or the database',

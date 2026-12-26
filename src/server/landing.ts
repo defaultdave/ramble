@@ -21,21 +21,25 @@ export type LandingData = {
  * What a category or neighborhood page shows apart from its experiences, or null when the address is
  * not a slug or the catalog has no category or neighborhood by it. A malformed address is refused
  * before the cache is asked, so a prerender of it needs nothing at request time.
+ *
+ * A miss is answered here, from the cached names, and never reaches the cached read: made-up
+ * addresses fill nothing, and the page's not-found needs no `uncached` read, which a prerender
+ * outside Suspense cannot hold (it answered 500).
  */
 export async function getLandingData(
   kind: LandingKind,
   slug: string,
 ): Promise<LandingData | null> {
   if (!isSlug(slug)) return null;
+  if (!landingTarget(kind, slug, await getFilterOptions())) return null;
   return readLandingData(kind, slug);
 }
 
 /**
  * Editing the copy reaches this entry through the category or neighborhood tag. A category or
  * neighborhood change (the `taxonomy` change) reaches it through `tags.taxonomy`, which
- * `getFilterOptions` hands to it, so a rename evicts it. A miss is not kept (the `uncached`
- * profile), so made-up addresses fill nothing, and the names come from the cached lists, so a miss
- * costs no database read.
+ * `getFilterOptions` hands to it, so a rename evicts it. The null is for a name that went away
+ * after the caller's check; it may be kept, because the change that brings the name back evicts it.
  */
 async function readLandingData(
   kind: LandingKind,
@@ -44,10 +48,7 @@ async function readLandingData(
   'use cache';
   cacheLife('editorial');
   const target = landingTarget(kind, slug, await getFilterOptions());
-  if (!target) {
-    cacheLife('uncached');
-    return null;
-  }
+  if (!target) return null;
   cacheTag(landingTag(kind, slug));
   const copy = await readOrRefuse('Landing page copy', () =>
     getPublishedPageCopy(kind, slug),

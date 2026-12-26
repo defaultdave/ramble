@@ -145,6 +145,20 @@ describe('proxy', () => {
       expect(response.headers.get('cache-control')).toBe('no-store');
     });
 
+    it.each(['off', 'on'] as const)(
+      'keeps the redirect out of indexes with indexing %s',
+      (indexing) => {
+        serverEnv.SITE_INDEXING = indexing;
+
+        const { response } = run(`/orders/RMB-A3K7MN?t=${token}`);
+
+        expect(response.status).toBe(303);
+        expect(response.headers.get('x-robots-tag')).toBe(
+          'noindex, nofollow, noarchive',
+        );
+      },
+    );
+
     it.each([
       `/orders/RMB-A3K7MN?t=short`,
       `/orders/sample?t=${token}`,

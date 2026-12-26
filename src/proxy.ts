@@ -17,6 +17,16 @@ function freshNonce(): string {
   return btoa(String.fromCharCode(...bytes));
 }
 
+function setRouteHeaders(headers: Headers, pathname: string): void {
+  // Set before the token headers, so their stronger value replaces this one.
+  if (!isSiteIndexable(env)) {
+    headers.set(noindexHeader.key, noindexHeader.value);
+  }
+  for (const { key, value } of tokenRouteHeaders(pathname)) {
+    headers.set(key, value);
+  }
+}
+
 export function proxy(request: NextRequest) {
   // A confirmation link carries its token in the address once: it moves into a cookie for that
   // order's path and the guest is sent to the same page without it, so the token is not in
@@ -33,9 +43,7 @@ export function proxy(request: NextRequest) {
     redirect.cookies.set(
       orderAccessCookie(handoff, env.NODE_ENV === 'production'),
     );
-    for (const { key, value } of tokenRouteHeaders(handoff.cleanPath)) {
-      redirect.headers.set(key, value);
-    }
+    setRouteHeaders(redirect.headers, handoff.cleanPath);
     return redirect;
   }
 
@@ -57,13 +65,7 @@ export function proxy(request: NextRequest) {
   }
   const response = NextResponse.next({ request: { headers: requestHeaders } });
   response.headers.set(header.key, header.value);
-  // Set before the token headers, so their stronger value replaces this one.
-  if (!isSiteIndexable(env)) {
-    response.headers.set(noindexHeader.key, noindexHeader.value);
-  }
-  for (const { key, value } of tokenRouteHeaders(request.nextUrl.pathname)) {
-    response.headers.set(key, value);
-  }
+  setRouteHeaders(response.headers, request.nextUrl.pathname);
   return response;
 }
 

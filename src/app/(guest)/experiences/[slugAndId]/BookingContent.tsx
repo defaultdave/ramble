@@ -32,7 +32,7 @@ export async function BookingContent({
   const selectedDate = selectedDateFrom(await searchParams);
   // The time is a request-time value, so a prefetch of this page stops here instead of reading it.
   await connection();
-  // TODO(U-005): read the time from the Clock port once it exists.
+  // TODO(U-005): read the time from the Clock port.
   const asOf = minuteAsOf(new Date());
 
   let sessions;

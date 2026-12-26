@@ -263,7 +263,7 @@ export const refunds = pgTable(
     commissionReturnedMinor: integer().notNull(),
     amountMinor: integer().notNull(),
     reason: refundReasonEnum().notNull(),
-    // TODO(U-004a): foreign key to the staff users table once an auth unit builds it.
+    // TODO(U-004a): foreign key to `authUsers`.
     initiatedBy: uuid(),
     providerKey: text().notNull(),
     providerRefundId: text(),

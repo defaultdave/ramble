@@ -23,7 +23,7 @@
 
 **A marketplace for things worth doing: classes, tours, tastings, and outdoor trips.**
 
-Ramble is a demo marketplace for bookable experiences. Guests browse, pick a date, and book a spot; hosts list sessions and get paid. No real money moves: checkout runs on a fake payment gateway.
+Ramble is a demo marketplace for bookable experiences. Guests browse, pick a date, and book a spot; hosts manage their sessions and guest lists. No real money moves: checkout runs on a fake payment gateway.
 
 The site is also an experiment. It is built to prove two things with one project:
 
@@ -39,17 +39,23 @@ The site is also an experiment. It is built to prove two things with one project
 | P2 Research and ADRs | 10 architecture decisions accepted | Oct 18 |
 | P3 Design | Mobile-first flow and error states in Figma, signed off | Oct 18 |
 | P4 Plan | Seven planning artifacts, frozen at tag `plan-frozen-2026-10-20` | Oct 20 |
-| **P5 Build** | **In progress: the merge desk (U-118) comes first** | **From Oct 20** |
-| P6 Write-up | Where the plan was wrong, and why | After launch |
+| **P5 Build** | **In progress** | **From Oct 20** |
+| P6 Write-up | Where the plan was wrong, and why | After the build |
 
-The frozen forecast, as ranges rather than single dates:
+On November 10 the goal changed: Ramble is now the owner's testing site, an MVP-complete prototype on the fake payment gateway, with no production launch. The frozen forecast stays as it was written, as ranges rather than single dates:
 
 | Milestone | Likely (P50) | Cautious (P90) |
 |---|---|---|
 | Prototype: a clickable guest flow on seed data | 2026-12-01 | 2026-12-07 |
 | Launch scope from the PRD | 2027-03-08 | 2027-03-29 |
 
-The walking skeleton (U-002) is in place: four route groups with placeholder pages. Real pages replace them unit by unit. Live status, decisions, and the roadmap are in [ramble-pm](https://github.com/defaultdave/ramble-pm).
+Built and on `main`:
+
+- **Guests:** home, browse with filters, category and neighborhood pages, experience pages, Picks, guide and host pages, help, legal, and contact; spot holds, checkout on the fake gateway, and order confirmation; sign-in by email link and an account page; managing (moving or cancelling) a booking; reviews; private session requests.
+- **Hosts:** dashboard, experiences, sessions (including cancelling one), guest lists, settings, and staff.
+- **Ops:** experiences and availability, hosts, the review queue, sessions, bookings, content editing, support and private requests, review moderation, settings, staff, audit log, and a test console.
+
+Gift redemption and gift checkout are still placeholder pages. How each route tree is put together is mapped in [`src/app/README.md`](src/app/README.md). Live status, decisions, and the roadmap are in [ramble-pm](https://github.com/defaultdave/ramble-pm).
 
 ## The planning method
 
@@ -72,9 +78,9 @@ Three rules keep it honest:
 ## How the work runs
 
 - **`ramble-pm`**, a project manager agent, runs the plan phase by phase, keeps status and decisions current, and hands work to other agents. Its definition is in [`.claude/agents/ramble-pm.md`](.claude/agents/ramble-pm.md).
-- **[`docs/plan/units.yaml`](docs/plan/units.yaml)** is the record of every unit, mirrored to GitHub Issues.
+- **[`docs/plan/units.yaml`](docs/plan/units.yaml)** defines the units (dependencies, estimates, review tier), and each has a GitHub issue. Status and actuals live on [project board #19](https://github.com/users/defaultdave/projects/19).
 - **Every build unit carries a scope manifest** (in scope, out of scope, reference code). Review checks the diff against it.
-- **Tiered auto-merge** ([ADR 0010](docs/adr/0010-agent-workflow.md)): standard units merge to `main` once CI, review, QA, and spec checks pass. Critical units (anything that could oversell a session or double-charge a guest) merge to an `integration` branch that the owner promotes weekly after a nightly smoke test.
+- **Tiered auto-merge** ([ADR 0010](docs/adr/0010-agent-workflow.md)): every unit merges to `main` once every required check passes. A critical-tier unit (anything that could oversell a session or double-charge a guest) also waits for the `human-read` check, which only the owner's approval passes.
 - **Decisions stay human.** Requirement sign-off, architecture decisions, the plan freeze, deploys, and changes to the rules themselves are the owner's.
 
 ## What it is built with
@@ -88,27 +94,38 @@ Decided in the [architecture decision records](docs/adr/README.md):
 | Payments | A fake gateway for the demo; no real money |
 | Search | Server-side filtering with the URL as state; no map at launch |
 | Styling | CSS Modules with design tokens from Figma; React Aria for the date picker and dialog |
-| Quality | Per-PR smoke, accessibility, and Lighthouse budgets; nightly full suite |
-| Hosting | Vercel and GitHub Actions |
-| Content | About 60 curated experiences, plus a generated 400-experience fixture for scale |
+| Quality | Per-PR Playwright and accessibility checks (axe, Storybook); a nightly smoke run on `main` |
+| Hosting | Vercel and GitHub Actions; pushes to `main` and unit branches do not deploy on their own ([deploy runbook](docs/runbooks/vercel-deploys.md)) |
+| Content | A small curated set of experiences, plus a generated 400-experience fixture for scale |
 
 Mobile first throughout: designs start at 390 px wide, and CSS uses min-width breakpoints.
 
 ## Map of the repo
 
 ```
+src/
+  app/         routes, in four groups (guest, checkout, host, ops), and the API handlers
+  components/  UI components and their stories
+  lib/         pure logic shared by the app
+  server/      server actions, reads, database, jobs, and ports to outside services
+tests/         cross-cutting tests and the database harness
+e2e/           Playwright specs
+tokens/        design tokens exported from Figma
 docs/
   product/     PRD, client brief, market scan
   adr/         architecture decisions and the research behind them
   design/      wireframe review, design system plan, tone checklist, Figma library ids
   plan/        units.yaml and the merge desk runbook (the build plan and artifacts are in ramble-pm)
-scripts/pm/    publishes the ramble-pm repo (the plan scripts live there, in tools/plan/)
-.claude/       the PM agent, its skill, and its project memory
+  runbooks/    how to run and operate each part
+  seed/        what the seed data has to cover
+scripts/       database and seed commands, the merge desk, the nightly agents, and scripts/pm/,
+               which publishes the ramble-pm repo (the plan scripts live there, in tools/plan/)
+.claude/       the PM and client agents, skills, and code standards
 ```
 
 ## Setup
 
-Needs Node 24 (`.nvmrc`) and pnpm 10. Node 25 no longer bundles Corepack, so install it once with `npm install -g corepack` and then run `corepack enable`; it reads the pinned version from `packageManager` in `package.json`.
+Needs Node 24 (`.nvmrc`), pnpm 10, and [Bun](https://bun.sh) for the seed and the local database shim. Node 25 no longer bundles Corepack, so install it once with `npm install -g corepack` and then run `corepack enable`; it reads the pinned version from `packageManager` in `package.json`.
 
 ```
 pnpm install                 # also runs `next typegen`, so route and cache-profile types exist from the first open
@@ -124,7 +141,7 @@ Guest pages read through Neon's HTTP driver, which cannot reach the Docker Postg
 
 `pnpm build:profile` builds with React's profiler enabled, so DevTools' Profiler works against `pnpm start`; set `REACT_PROFILING=1` on a Vercel deployment to get the same build there (it is slower, so leave it off for production).
 
-The gates CI runs on every PR (`.github/workflows/ci.yml`), each a script you can run locally: `pnpm format:check`, `lint`, `typecheck`, `test`, `build`, `knip`, and `e2e` (Playwright; run `pnpm exec playwright install chromium` once). Storybook has three local scripts: `pnpm storybook` (dev server), `pnpm storybook:build`, and `pnpm storybook:test` (runs the stories with the a11y gate); its CI job is landing separately. `pnpm smoke` runs the same Playwright smoke of every route against the built app; the route list is `e2e/routes.ts`, one row per route. Environment variables are read and validated in one place, `src/server/env.ts`. Import boundaries between `src/app`, `src/components`, `src/lib`, and `src/server` are enforced by `pnpm lint`; `tests/lint-boundaries.test.ts` fails if a rule is weakened. Secrets, and how to rotate them, are in [`docs/runbooks/secret-rotation.md`](docs/runbooks/secret-rotation.md). Logging, error tracking, and how to raise an alert are in [`docs/runbooks/alerting.md`](docs/runbooks/alerting.md). The two-tier Content Security Policy (enforced with a nonce on dynamic routes, report-only on cached ones), the security header set, and `security.txt` are in [`docs/runbooks/security-headers.md`](docs/runbooks/security-headers.md). The browse address grammar, its cache, and its failure state are in [`docs/runbooks/browse.md`](docs/runbooks/browse.md).
+The gates CI runs on every PR (`.github/workflows/ci.yml`), each with scripts you can run locally: `pnpm format:check`, `lint`, `typecheck`, `test`, `build`, `knip`, and `e2e` (Playwright; run `pnpm exec playwright install chromium` once); a `db` job that applies the migrations and runs `test:db`; and a `storybook` job that runs `storybook:build` and `storybook:test` (the stories with the a11y gate). `pnpm storybook` starts the dev server. `pnpm smoke` runs the same Playwright suite as `e2e` against the built app; the routes its smoke pass visits are listed in `e2e/routes.ts`. Environment variables are read and validated in one place, `src/server/env.ts`. Import boundaries between `src/app`, `src/components`, `src/lib`, and `src/server` are enforced by `pnpm lint`; `tests/lint-boundaries.test.ts` fails if a rule is weakened. Secrets, and how to rotate them, are in [`docs/runbooks/secret-rotation.md`](docs/runbooks/secret-rotation.md). Logging, error tracking, and how to raise an alert are in [`docs/runbooks/alerting.md`](docs/runbooks/alerting.md). The two-tier Content Security Policy (enforced with a nonce on dynamic routes, report-only on cached ones), the security header set, and `security.txt` are in [`docs/runbooks/security-headers.md`](docs/runbooks/security-headers.md). The browse address grammar, its cache, and its failure state are in [`docs/runbooks/browse.md`](docs/runbooks/browse.md).
 
 ## Database
 

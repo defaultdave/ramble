@@ -22,7 +22,7 @@ export type SearchFieldProps = {
   placeholder?: string;
 };
 
-/** TODO(U-073): first caller. A GET form, so it searches with no script and the term lives in the address. */
+/** A GET form, so it searches with no script and the term lives in the address. */
 export function SearchField({
   path,
   query,

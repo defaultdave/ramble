@@ -2,7 +2,7 @@
 
 `/host`, `/host/sessions`, `/host/sessions/[id]/cancel`, `/host/bookings`, `/host/bookings/session/[sessionId]`, `/host/experiences`, `/host/settings`, `/host/staff`, `/host/[...unknown]`
 
-Read from main at 2db68ea (2026-11-15). A PR that changes this tree (a component, a Suspense or client boundary, a cache tag, an action) updates this file in the same PR.
+Read from main at cd8c855 (2026-12-26). A PR that changes this tree (a component, a Suspense or client boundary, a cache tag, an action) updates this file in the same PR.
 
 Every page under `src/app/(host)/` is for signed-in hosts. The area shares one layout, has a dashboard and seven more pages, has no cached reads and no Suspense boundary, and ships very little client code.
 
@@ -137,11 +137,11 @@ flowchart TD
 | PublishWeekForm | client | [HostSessionForms.tsx](../../components/HostSessions/HostSessionForms.tsx) | Owner only. A `useActionState` form built on the shared `ActionForm`. |
 | publishWeekAction | action | [hostSessions.ts](../../server/actions/hostSessions.ts) | For an owner of a host only. The host comes from the grant. |
 | SessionRow x n | server | [HostSessions.tsx](../../components/HostSessions/HostSessions.tsx) | Server markup per session. |
-| EditSessionForms | client | [HostSessionForms.tsx](../../components/HostSessions/HostSessionForms.tsx) | Owner, editable rows only. A `details` holding four forms (Alert, Button, Input, Select), with a hidden session id and expected version. |
+| EditSessionForms | client | [HostSessionForms.tsx](../../components/HostSessions/HostSessionForms.tsx) | Owner, editable rows only. A `details` with a capacity form and, where the experience has an adult price, a price form. A row with no seats sold also gets time and cancel forms (Alert, Button, Input). Each posts a hidden session id, and all but the price form post the expected version. |
 | ButtonLink Cancel and refund guests | server | [HostSessions.tsx](../../components/HostSessions/HostSessions.tsx) | Owner only, on an upcoming scheduled session with seats sold (`cancelHref` from `rowView`). Goes to the cancel page below; the in-row cancel form is for unbooked sessions. |
-| updateSessionCapacityAction, updateSessionTimeAction, updateSessionPriceAction, cancelSessionAction | action | [hostSessions.ts](../../server/actions/hostSessions.ts) | Each runs `run()`: schema parse, `getCaller()`, a db function that checks the session is on the caller's host, then `revalidatePath('/host/sessions')`. |
+| updateSessionCapacityAction, updateSessionTimeAction, updateSessionPriceAction, cancelSessionAction | action | [hostSessions.ts](../../server/actions/hostSessions.ts) | Each runs `run()`: schema parse, `getCaller()`, a db function that checks the caller may edit the session (the host's owner, or ops or admin), then `revalidatePath('/host/sessions')`. |
 | AddOneOffForm | client | [HostSessionForms.tsx](../../components/HostSessions/HostSessionForms.tsx) | Owner with at least one experience. |
-| addOneOffSessionAction | action | [hostSessions.ts](../../server/actions/hostSessions.ts) | Adds one session to an experience of the caller's host. |
+| addOneOffSessionAction | action | [hostSessions.ts](../../server/actions/hostSessions.ts) | Adds one session to an experience. The db function lets through that experience's host owner, or ops or admin. |
 
 #### `/host/sessions/[id]/cancel`
 
@@ -153,7 +153,8 @@ flowchart TD
     HC["HostCancelSession"]:::server
     PH["PageHeading and AccountControl"]:::server
     IM["Who this affects<br/>summary, bookings, blocked text"]:::server
-    FM["form with Button submit<br/>session, impact read, confirm box"]:::client
+    FM["form<br/>session, impact read, confirm box"]:::server
+    BT["Button submit"]:::client
     CA["cancelHostSessionAction"]:::action
     CP -.-> LC
     CP --> AN
@@ -161,7 +162,8 @@ flowchart TD
     HC --> PH
     HC --> IM
     HC --> FM
-    FM -.-> CA
+    FM --> BT
+    BT -.-> CA
     classDef server fill:#e8edf8,stroke:#3b5bab,color:#1b1f27
     classDef cached fill:#e2f3f0,stroke:#0f7a6c,color:#1b1f27
     classDef streamed fill:#fbefdc,stroke:#a3610a,color:#1b1f27
@@ -174,11 +176,11 @@ flowchart TD
 | HostCancelSessionPage | server | [sessions/[id]/cancel/page.tsx](./host/sessions/%5Bid%5D/cancel/page.tsx) | Reads `params.id` and `?notice=`. Owner only. Signed out goes to sign in and back; staff, ops, admin, a guest, another host's session, a missing session and a bad id all end in not found. |
 | loadHostCancel, readHostSessionCancel | server read | [hostCancelSession.ts](../../server/hostCancelSession.ts), [hostCancelSession.ts](../../server/db/hostCancelSession.ts) | Through `loadForHostArea` with staff not allowed. The read checks `requireRole(host_owner)` for the grant's host, finds the session on that host only, and reads the impact with `readImpact` (shared with the ops session page, in [sessionImpact.ts](../../server/db/sessionImpact.ts); it takes the caller and the host as its scope and refuses anyone but ops, admin or that host's owner). It writes no audit row. |
 | buildHostCancelView, hostCancelCheck | pure lib | [hostCancelSession.ts](../../lib/hostCancelSession.ts) | Decides the state (ready, blocked, started, completed, cancelled), decides whether a submit is refused as ended, blocked or stale (`hostCancelCheck`; an already cancelled session proceeds), and words the impact with `impactView`, the same words ops shows. Copy is in [hostSessions.ts](../../lib/copy/hostSessions.ts). |
-| ActionNotice | server | [ActionNotice](../../components/ActionNotice/) | The answer after a try: cancelled, payments left, already cancelled, stale, blocked, in the past, not found or invalid. |
+| ActionNotice | server | [ActionNotice](../../components/ActionNotice/) | The answer after a try: cancelled, payments left, already cancelled, completed, stale, blocked, in the past, not found or invalid. |
 | HostCancelSession | server | [HostCancelSession.tsx](../../components/HostCancelSession/HostCancelSession.tsx) | Session facts, then who it affects, then the confirmation. A session that cannot be cancelled shows its reason in place of the form. |
 | PageHeading, AccountControl | server | [PageHeading.tsx](../../components/PageHeading.tsx), [AccountControl.tsx](../../components/Header/AccountControl.tsx) | Same as the other host pages. |
 | Impact list | server | [HostCancelSession.tsx](../../components/HostCancelSession/HostCancelSession.tsx) | The summary line, each booking with its refund, how many more, and the blocked booking's text. |
-| form, Button (submit) | client | [Button.tsx](../../components/Button/Button.tsx) | A plain `<form action={serverAction}>`: it works with no script. It posts the session id, the fingerprint of the impact that was read, and the ticked box. |
+| form, Button (submit) | server form, client button | [Button.tsx](../../components/Button/Button.tsx) | A plain `<form action={serverAction}>`: it works with no script. It posts the session id, the fingerprint of the impact that was read, and the ticked box. |
 | cancelHostSessionAction | action | [hostCancelSession.ts](../../server/actions/hostCancelSession.ts) | Reads the form, gets the caller, takes the host from the owner's grant, calls `cancelSessionAsHost`, refreshes `/host/sessions`, and redirects back with a notice. |
 
 #### `/host/bookings`
@@ -190,11 +192,13 @@ flowchart TD
     GL["HostGuestLists"]:::server
     PH["PageHeading"]:::server
     SF["SearchField<br/>GET form"]:::server
+    SB["Button Search"]:::client
     BL["BookingListRow x n"]:::server
     BP -.-> LB
     BP --> GL
     GL --> PH
     GL --> SF
+    SF --> SB
     GL --> BL
     classDef server fill:#e8edf8,stroke:#3b5bab,color:#1b1f27
     classDef cached fill:#e2f3f0,stroke:#0f7a6c,color:#1b1f27
@@ -209,7 +213,7 @@ flowchart TD
 | loadHostBookings, readHostBookings | server read | [hostGuestLists.ts](../../server/hostGuestLists.ts), [hostGuestLists.ts](../../server/db/hostGuestLists.ts) | Goes through `loadForHostArea` with staff allowed; the read runs `requireAnyRole` for the host, then narrows by the search term. |
 | HostGuestLists | server | [HostGuestLists.tsx](../../components/HostGuestLists/HostGuestLists.tsx) | The list view. |
 | PageHeading | server | [PageHeading.tsx](../../components/PageHeading.tsx) | Page title. |
-| SearchField | server | [SearchField.tsx](../../components/SearchField/SearchField.tsx) | A GET form. The term lives in the address and it works with no script. |
+| SearchField | server | [SearchField.tsx](../../components/SearchField/SearchField.tsx) | A GET form. The term lives in the address and it works with no script. Its Search button is the client `Button`. |
 | BookingListRow x n | server | [BookingListRow](../../components/BookingListRow/) | One row per booking. |
 
 #### `/host/bookings/session/[sessionId]`
@@ -238,7 +242,7 @@ flowchart TD
 | loadHostGuestList, readHostGuestList | server read | [hostGuestLists.ts](../../server/hostGuestLists.ts), [hostGuestLists.ts](../../server/db/hostGuestLists.ts) | Runs `parseSessionId`, goes through `loadForHostArea` with staff allowed, then the read checks the session is on the caller's host. |
 | HostGuestList | server | [HostGuestList.tsx](../../components/HostGuestList/HostGuestList.tsx) | Heading, a link back to bookings, then the guest rows. |
 | PageHeading | server | [PageHeading.tsx](../../components/PageHeading.tsx) | Page title. |
-| GuestRow x n | server | [HostGuestList.tsx](../../components/HostGuestList/HostGuestList.tsx) | One row per guest. |
+| GuestRow x n | server | [HostGuestList.tsx](../../components/HostGuestList/HostGuestList.tsx) | One row per confirmed booking. Staff are not sent children's ages or guardian details. |
 
 #### `/host/experiences`
 
@@ -301,7 +305,7 @@ flowchart TD
 | HostSettings | server | [HostSettings.tsx](../../components/HostSettings/HostSettings.tsx) | A plain `<form action={serverAction}>`. It has no `useActionState` and works with no script. |
 | PageHeading | server | [PageHeading.tsx](../../components/PageHeading.tsx) | Page title. |
 | ActionNotice | server | [ActionNotice](../../components/ActionNotice/) | Shows the answer after a save. |
-| HostNameField, HostDescriptionField, HostNoticeEmailField | server | [HostSettings.tsx](../../components/HostSettings/HostSettings.tsx) | The three fields, with a link back to the dashboard. |
+| HostNameField, HostDescriptionField, HostNoticeEmailField | server | [HostProfileFields.tsx](../../components/HostSetup/HostProfileFields.tsx) | The three fields, shared with the ops host form. The link back to the dashboard is in `HostSettings`. |
 | Button (submit) | client | [Button.tsx](../../components/Button/Button.tsx) | `Button` is `'use client'` for its loading state. |
 | updateHostSettingsAction | action | [hostSettings.ts](../../server/actions/hostSettings.ts) | Gate, parse, `updateHostSettings`, then a redirect back with a notice code. |
 
@@ -338,7 +342,7 @@ flowchart TD
 | PageHeading | server | [PageHeading.tsx](../../components/PageHeading.tsx) | Page title. |
 | ActionNotice | server | [ActionNotice](../../components/ActionNotice/) | Shows the notice code after an action. |
 | StaffView | server | [StaffView.tsx](../../components/StaffAdmin/StaffView.tsx) | Shared with the ops staff admin. Invite form, a `DataTable` of staff, and per-row resend and revoke forms, all plain `<form action>`. |
-| EmailField, DataTable, StaffActions | server | [StaffView.tsx](../../components/StaffAdmin/StaffView.tsx) | Parts of the staff view. |
+| EmailField, DataTable, StaffActions | server | [EmailField.tsx](../../components/EmailField/EmailField.tsx), [DataTable.tsx](../../components/DataTable/DataTable.tsx), [StaffView.tsx](../../components/StaffAdmin/StaffView.tsx) | Parts of the staff view. |
 | Button x n | client | [Button.tsx](../../components/Button/Button.tsx) | The invite, resend and revoke submits. |
 | inviteHostStaffAction, resendHostStaffLinkAction, revokeHostStaffAction | action | [hostStaff.ts](../../server/actions/hostStaff.ts) | `ownerOrLeave` first, then the grant or email, then a redirect with a notice. Invite and resend email a single-use sign-in link, rate limited. |
 
@@ -363,12 +367,12 @@ flowchart TD
 
 ## The role gate
 
-The gate is not in the proxy or the layout. `src/proxy.ts` only sets the CSP nonce. The layout renders the shell for anyone, because a layout is not rendered again on a client navigation. So every page checks the caller itself.
+The gate is not in the proxy or the layout. `src/proxy.ts` makes no role check: for these pages it sets the CSP header with its nonce, and a noindex header when the site is not indexable. The layout renders the shell for anyone, because a layout is not rendered again on a client navigation. So every page checks the caller itself.
 
 1. **Page.** A `load...()` function calls `getCaller()`, then `hostAccessFor()`, which reads the caller's own grants: signed_out, no_host_role, owner or staff. The host is the grant's host, never one from the address. An owner of several hosts gets the first granted. Owning one host and staffing another gives the owned one.
 2. **Read.** The read runs only if a host id came out. The db function checks the role again: `requireAnyRole` for owner or staff, `requireRole` for owner.
 3. **Answer.** Signed out runs `redirect(signInHref(path))`, which returns to the same page. No host role, staff on an owner-only page, a host that is gone, or a session that is not theirs runs `notFound()`, drawn by `NotFoundNotice`, which does not say the area exists.
-4. **Actions repeat it.** Each action fetches the caller again and uses the grant's host, so a posted host id or session id from another host changes nothing.
+4. **Actions repeat it.** Each action fetches the caller again and uses the grant's host, so a posted host id or session id from another host changes nothing. The session edit and one-off actions check the posted id against the caller's grants in the db function instead, which also lets ops and admin through for any host.
 
 ## Who sees what
 
@@ -377,7 +381,7 @@ The gate is not in the proxy or the layout. `src/proxy.ts` only sets the CSP non
 | `/host` | yes, four links | yes, Sessions link only |
 | `/host/sessions` | yes, with forms | read only, no forms |
 | `/host/sessions/[id]/cancel` | yes | not found |
-| `/host/bookings` and a session's guest list | yes | yes |
+| `/host/bookings` and a session's guest list | yes | yes, without children's ages or guardian details |
 | `/host/experiences` | yes | not found |
 | `/host/settings` | yes | not found |
 | `/host/staff` | yes | not found |
@@ -388,7 +392,7 @@ Ops and admin hold no host grant, so here they are no_host_role and see not foun
 
 1. **One wait.** `RenderPerRequest` pins the area to per-request rendering and there is no Suspense, so nothing is prerendered. The reply starts after the page's caller lookup and database read finish.
 2. **One piece.** The shell, the page and all its rows arrive together as server HTML. A failed read shows the area's error page instead.
-3. **Hydration.** `Button` hydrates wherever a form uses it. `PublishWeekForm`, `EditSessionForms` and `AddOneOffForm` hydrate on the sessions page, and the error boundary hydrates if it shows. The dashboard, bookings and experiences pages have no island of their own.
+3. **Hydration.** `Button` hydrates wherever a form uses it, the bookings search included. `SessionResultHost`, `PublishWeekForm`, `EditSessionForms` and `AddOneOffForm` hydrate on the sessions page, and the error boundary hydrates if it shows. The dashboard, guest list and experiences pages have no island of their own.
 
 ## Actions by page
 
@@ -400,13 +404,13 @@ Ops and admin hold no host grant, so here they are no_host_role and see not foun
 
 ## What a host change clears in the guest caches
 
-Host pages read the database every time, so their own pages need no clearing. These writes clear guest-side tags with `updateTagsForChanges()` (`updateTag`, so the next guest request sees the change) after the commit.
+Host pages read the database every time, so their own pages need no clearing. These writes clear guest-side tags after the commit. All but the booked-session cancel use `updateTagsForChanges()` (`updateTag`, so the next guest request sees the change). `cancelSession` uses `revalidateTagsForChanges()` (`revalidateTag` with `'max'`, stale-while-revalidate, so one response after it may still be old). An `experience:<id>` tag also reaches the cached listings that show the experience.
 
 | Change | What clears | When the guest sees it |
 | --- | --- | --- |
 | Capacity saved | `session:<id>` | On the next request, in the spaces-left count of that session (`'use cache: remote'`). |
 | Time changed, session cancelled | `experience:<id>` and `session:<id>` | On the next request, in the experience page data, its upcoming dates and the spaces left. |
-| Booked session cancelled from its cancel page | `experience:<id>` and `session:<id>`, by `cancelSession` | The same as an unbooked cancel. Refunds and guest emails go through the outbox, not the page. |
+| Booked session cancelled from its cancel page | `experience:<id>` and `session:<id>`, by `cancelSession` | The same tags as an unbooked cancel, but one guest response may still be old. Refunds and guest emails go through the outbox, not the page. |
 | Price saved | `experience:<id>` | On the next request, in the experience page data and dates for that experience. |
 | One-off session added | `experience:<id>` | On the next request, in the experience page and upcoming dates. |
 | Week published | `experience:<id>` for each experience that gained a session | On the next request, in the same reads. A week that adds nothing clears nothing. |
@@ -422,7 +426,7 @@ Tag names are in [cacheTags.ts](../../lib/cacheTags.ts). The settings changes co
 - The catch-all answers 200. An unknown `/host/x` shows the not-found page with status 200, and the page appears only once script runs, because the empty shell has no heading. The code comment says why: a render resumed from the shell cannot change the status.
 - A capacity change clears less than a time or price change. It clears only `session:<id>`, not `experience:<id>`, so the experience page's cached data is not rebuilt by it.
 - Staff are stopped twice on owner pages. The page refuses them, and the db read needs `host_owner`. On sessions they get the page without forms, and publishing uses the owned host only.
-- `Button` is the common island. It is `'use client'`, so every host form that uses it (settings, staff, sessions, search) ships that code even though most of those forms are plain server `<form action>` posts.
+- `Button` is the common island. It is `'use client'`, so every host form that uses it (settings, staff, sessions, cancel, search) ships that code even though most of those forms are plain server `<form action>` posts.
 - `StaffView` is shared with ops. It is the component the ops staff admin uses. The host page passes `managedRole="host_staff"` and its own three actions.
 - Sign out needs no script. `AccountControl` is a server component with a plain form post, reused from the guest header.
 

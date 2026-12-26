@@ -2,7 +2,7 @@
 
 `/orders/[reference]`, `/manage/[token]`, `/review/[reference]/[token]`, and the catch-alls `/orders`, `/manage`, `/review`, `/orders/[...unknown]`, `/manage/[...unknown]`, `/review/[...unknown]`
 
-Read from main at 2db68ea (2026-11-15). A PR that changes this tree (a component, a Suspense or client boundary, a cache tag, an action) updates this file in the same PR.
+Read from main at cd8c855 (2026-12-26). A PR that changes this tree (a component, a Suspense or client boundary, a cache tag, an action) updates this file in the same PR.
 
 The gift routes in this folder (`gift/`, `gifts/checkout/`) are parked stubs, mapped in [`../../(guest)/README.md`](<../../(guest)/README.md>). The `(checkout)/layout.tsx` root layout, which draws the document and `RenderPerRequest`, is mapped in [`../checkout/README.md`](../checkout/README.md).
 
@@ -10,7 +10,7 @@ The gift routes in this folder (`gift/`, `gifts/checkout/`) are parked stubs, ma
 
 server = rendered on the server per request; cached = `'use cache'` read; streamed = inside a Suspense boundary; client = `'use client'` island; action = server action.
 
-Nothing on these pages is a cached read and nothing is streamed. There is no `'use cache'`, `cacheTag`, `cacheLife` or Suspense boundary in any of the three routes. Every page is per request, and every read is behind a secret in the address.
+Nothing on these pages is a cached read and nothing is streamed. There is no `'use cache'`, `cacheTag`, `cacheLife` or Suspense boundary in any of the three routes. Every page is per request, and every read is behind a secret token (from the address, or for the order page the cookie it was moved into).
 
 ## Render tree
 
@@ -168,7 +168,7 @@ flowchart TD
   CS["Cancel section<br/>active bookings"]:::server
   CF["cancelBookingForm(formData)"]:::action
   CBT["Button: submit"]:::client
-  BL["ButtonLink x several<br/>keep, explore, help, contact"]:::server
+  BL["ButtonLink and plain links<br/>keep, explore, help, contact"]:::server
 
   P -.-> RM
   P --> MS
@@ -197,12 +197,12 @@ flowchart TD
 | Alert (one notice) | server | [Alert](../../../components/Alert/) | A cancel or move answer, or the standing "already cancelled" or "can't be cancelled" line. |
 | BookingCard | server | [ManageBooking.tsx](../../../components/ManageBooking/ManageBooking.tsx) | Name, date line, reference with host, meeting line, price lines, total, gift and card amounts. |
 | MoveSection | server | [ManageBooking.tsx](../../../components/ManageBooking/ManageBooking.tsx) | Active and movable bookings only. A link to `?move=1`. With the picker open, a radio form of other dates of the same experience. |
-| moveBookingForm(formData) | action | [orders.ts](../../../server/actions/orders.ts) | Reads `manageToken` and `targetSessionId`, runs `moveBooking` (parse, `openManageToken`, `moveBookingOrder` in [orderMove.ts](../../../server/db/orderMove.ts)), then `redirect`s to `?moved=<code>`. |
+| moveBookingForm(formData) | action | [orders.ts](../../../server/actions/orders.ts) | Reads `manageToken` and `targetSessionId`, runs `moveBooking` (parse, `openManageToken`, `moveBookingOrder` in [orderMove.ts](../../../server/db/orderMove.ts)), then `redirect`s to `?moved=<code>`, or `?result=<status>` for an answer that is not a move notice (not found, rate limited). |
 | Button: submit (move) | client | [Button.tsx](../../../components/Button/Button.tsx) | Submit button of the move form. |
 | Cancel section | server | [ManageBooking.tsx](../../../components/ManageBooking/ManageBooking.tsx) | Active bookings only. Step one shows the refund and a link to `?confirm=1`. Step two is a form that says the refund again. |
 | cancelBookingForm(formData) | action | [orders.ts](../../../server/actions/orders.ts) | Reads `manageToken` and the shown `expectedRefundMinor`, runs `cancelBooking` (parse, `openManageToken`, `cancelBookingOrder` in [orderCancel.ts](../../../server/db/orderCancel.ts)), then `redirect`s to `?result=<status>`. |
 | Button: submit (cancel) | client | [Button.tsx](../../../components/Button/Button.tsx) | Submit button of the cancel form. |
-| ButtonLink x several | server | [ManageBooking.tsx](../../../components/ManageBooking/ManageBooking.tsx) | "Keep my booking", "Explore more" (cancelled only), and the help and contact links. Plain anchors, no script. |
+| ButtonLink and plain links | server | [ManageBooking.tsx](../../../components/ManageBooking/ManageBooking.tsx) | "Keep my booking" and "Explore more" (cancelled only) are `ButtonLink`s; the help and contact links are plain anchors. None needs script. |
 
 ### Review page
 
@@ -254,12 +254,12 @@ flowchart TD
 
 1. The review-invite job runs for a confirmed, non-refunded booking about three hours after its session ends (the pulse queues one job per order; the test console can queue one at once). It reads the order, rebuilds `capabilityToken('review', orderId, manageTokenVersion)`, and emails the order's contact address a link to `/review/<reference>/<token>`.
 2. The token is of its own kind, so a manage token for the same order does not open the form, and a bump of the order's token version voids the manage link, the confirmation URL, and the review link together. No hash is stored.
-3. The email is queued once per order (job dedupe key `review-invite:<orderId>`), and a gift is no special case: the redemption is the recipient's own booking, so the invite goes to the recipient.
+3. The pulse queues the email once per order (job dedupe key `review-invite:<orderId>`; a test console send has its own key and sends again), and a gift is no special case: the redemption is the recipient's own booking, so the invite goes to the recipient.
 
 ## What arrives when
 
 1. One response per page. No page has a Suspense boundary, so the shell and the body arrive together after the order read. The only thing that streams separately is `RenderPerRequest` from the `(checkout)` layout, which renders nothing.
-2. Hydration. A confirmed receipt hydrates only `SiteMenu`. A pending order hydrates `SiteMenu` and `OrderStatusPoller`. The manage page hydrates `SiteMenu` and the `Button` module, which ships because `ManageBooking` imports it.
+2. Hydration. A confirmed receipt hydrates only `SiteMenu`. A pending order hydrates `SiteMenu` and `OrderStatusPoller`. The manage page hydrates `SiteMenu` and the `Button` module, which ships because `ManageBooking` imports it; the review form does the same through `ReviewForm`.
 3. Pending to settled. The poller asks `getOrderStatus` on its timer. When the state is anything but pending, it shows one announcement and calls `router.refresh()`. The server component runs again, re-checks the token, and swaps the poller for the receipt or notice.
 
 ## How the token is handed over
@@ -289,17 +289,17 @@ These pages hold nothing in the cache and nothing is cleared for them. The next 
 | Refused or unchanged result | Nothing | No change. |
 | Any view of these pages | Nothing, and nothing is stored | The next view reads the database. |
 
-These calls use `revalidateTag(tag, 'max')` ([invalidate.ts](../../../server/cache/invalidate.ts)), not `updateTag`, which is why the old count can show once.
+The cancel and move calls use `revalidateTag(tag, 'max')` ([invalidate.ts](../../../server/cache/invalidate.ts)), not `updateTag`, which is why the old count can show once. A review write runs in a Server Action and uses `updateTag`.
 
 ## Worth knowing
 
-- The header here never knows who is signed in. `GuestShell` gets no `account` slot in `(site)/layout.tsx`, so a signed-in guest sees "Sign in" on both pages. The experience page streams `HeaderAccount`; these pages do not.
+- The header here never knows who is signed in. `GuestShell` gets no `account` slot in `(site)/layout.tsx`, so a signed-in guest sees "Sign in" on all three pages. The `(guest)` layout streams `HeaderAccount`; these pages do not.
 - There is no `src/app/layout.tsx`. The `(checkout)` layout draws the document itself, so the html, fonts and CSS for these pages come from there, not from a root layout.
 - The order token crosses into the browser for a pending order. The cookie is HttpOnly, but `OrderStatusPoller` receives the raw token as a prop so it can pass it to the action. It is only sent for the pending state.
 - The page and the poller never share a verdict. The poller only decides "keep asking" or "re-render". The page re-checks the token and rebuilds the view, so a status can never show on the poller that the server would not show.
 - Each manage view costs one try. The page and both actions share the `manage` limit, so refreshing the page counts, and a guest who reloads a lot hits the too-many-tries screen with no booking on it.
 - A shared version voids both links. The `order` and `manage` tokens are derived from the same row and `manage_token_version`, so one bump kills the confirmation URL and the manage link together.
-- Catch-alls return 200. `notFoundPerRequest` cannot change the status of a render resumed from the empty shell, so `/orders` and `/manage` are 200 pages that show the not-found notice. A wrong token on the real routes goes through the same path.
+- Catch-alls return 200. `notFoundPerRequest` cannot change the status of a render resumed from the empty shell, so `/orders`, `/manage` and `/review` are 200 pages that show the not-found notice. A wrong token on the order or manage route calls `notFound()` and shows the same notice; the review route shows its own invalid-link notice instead.
 - `Button` is a client module and `ButtonLink` is not. `ManageBooking` and `OrderConfirmation` are server components, but the submit and "Check again" buttons are client code. The receipt's four action links ship no JS.
 - The calendar file is not a route. It is a data URI built at render time, so the whole event sits inside the page's HTML.
 

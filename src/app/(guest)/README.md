@@ -2,7 +2,7 @@
 
 Routes covered: `/`, `/help`, `/help/[slug]`, `/legal/[doc]`, `/contact`, `/accessibility`, `/picks/[slug]`, `/guide/[slugAndId]`, `/hosts/[slug]`, `/experiences/[slugAndId]/private-session`, `/gifts`, `/gift/[token]`, `/gifts/checkout/[experienceId]`, and the not-found and error pages.
 
-Read from main at 2db68ea (2026-11-15). A PR that changes this tree (a component, a Suspense or client boundary, a cache tag, an action) updates this file in the same PR.
+Read from main at cd8c855 (2026-12-26). A PR that changes this tree (a component, a Suspense or client boundary, a cache tag, an action) updates this file in the same PR.
 
 ## Legend
 
@@ -14,7 +14,7 @@ server = rendered on the server per request; cached = `'use cache'` read; stream
 - [`experiences/[slugAndId]/README.md`](experiences/[slugAndId]/README.md): the experience page.
 - [`sign-in/README.md`](sign-in/README.md): sign-in and account.
 - [`../(checkout)/checkout/README.md`](../(checkout)/checkout/README.md): checkout.
-- [`../(checkout)/(site)/README.md`](../(checkout)/(site)/README.md): orders, manage and the gift stubs under the checkout group.
+- [`../(checkout)/(site)/README.md`](../(checkout)/(site)/README.md): orders, manage, review and the gift stubs under the checkout group.
 
 ## Render tree
 
@@ -62,21 +62,21 @@ flowchart TD
 | --- | --- | --- | --- |
 | GuestLayout | server | [`layout.tsx`](layout.tsx) | Owns html and body, fonts, base styles and metadata, with `metadataBase` from `APP_URL` for canonical addresses. It names no canonical itself, so a not-found page has none. |
 | GuestShell | server | [`GuestShell.tsx`](../../components/GuestShell/GuestShell.tsx) | Skip link, banner, Header, main, Footer. The page goes in main. |
-| SkipLink | server | [`SkipLink`](../../components/SkipLink) | Its links come from `mainLinks` and `footerGroups` in `src/lib/pages/siteNav.ts`, as do the Header and Footer links. |
+| SkipLink | server | [`SkipLink`](../../components/SkipLink) | One "Skip to main content" link to `#main`. The Header and Footer links come from `mainLinks` and `footerGroups`, exported by `src/lib/pages/siteNav.ts`. |
 | GuestBanner | streamed | [`GuestBanner.tsx`](GuestBanner.tsx) | Calls `connection()`, so it renders per request. The fallback is nothing. A failed read leaves the banner out. |
 | getCachedGuestSettings() | cached | [`siteSettings.ts`](../../server/siteSettings.ts) | `cacheLife` `settings`, tag `settings`. |
 | SiteBanner | server | [`SiteBanner.tsx`](../../components/GuestShell/SiteBanner.tsx) | Draws the banner text. |
-| Header | server | [`Header.tsx`](../../components/Header/Header.tsx) | Logo, main nav, search link, gifts link. Takes the menu and the account control as props. |
+| Header | server | [`Header.tsx`](../../components/Header/Header.tsx) | Logo, main nav, search link, gifts link (shown whether or not gifts are on). Takes the menu and the account control as props. |
 | SiteMenu | client | [`SiteMenu.tsx`](../../components/GuestShell/SiteMenu.tsx) | The phone menu. It also receives the account control, so the control appears in the page twice. |
 | HeaderAccount | streamed | [`HeaderAccount.tsx`](HeaderAccount.tsx) | Reads the session from request headers, once per request through React `cache()`. The fallback is `AccountControl` with `signedIn={false}`. |
-| AccountControl | server | [`AccountControl.tsx`](../../components/Header/AccountControl.tsx) | Sign-in link or account link. |
+| AccountControl | server | [`AccountControl.tsx`](../../components/Header/AccountControl.tsx) | Sign in for a visitor; My bookings and a Sign out form (a plain POST) for a signed-in person. |
 | children | server | [`page.tsx`](page.tsx) | Every page in this map renders here. |
 | Footer | server | [`Footer`](../../components/Footer) | Footer links. |
 | VercelMeasurement, SentryBrowserScript | server | [`analytics`](../../server/analytics), [`monitoring`](../../server/monitoring) | Emit the analytics and error-tracking scripts. |
 
 ### Home page (`/`)
 
-How the home page is assembled and how the search form reaches the browse page. The page has no server actions and no page-specific client islands. `HomePage` is only a Suspense boundary: its fallback is `HomeSkeleton` and everything else is `HomeContent`.
+How the home page is assembled and how the search form reaches the browse page. The page has no server actions and one page-specific client island, the hero's submit `Button`. `HomePage` is only a Suspense boundary: its fallback is `HomeSkeleton` and everything else is `HomeContent`.
 
 ```mermaid
 flowchart TD
@@ -163,7 +163,7 @@ flowchart TD
 | HomeTitle | server | [`HomeTitle.tsx`](../../components/HomeStates/HomeTitle.tsx) | A hidden h1, used when there are modules but no hero. The hero normally carries the page's h1. |
 | HomeModules | server | [`HomeModules.tsx`](../../components/HomeModules/HomeModules.tsx) | One `Module` switch per entry, in the order staff arranged them. It takes today and a `renderCopy` function, so it never imports the rich-text renderer. |
 | RichText | server | [`RichText`](../../components/RichText) | Marked `server-only`. Passed in as `renderCopy`. Draws the hero body and the gift guide body. |
-| HomeHero | server | [`HomeHero.tsx`](../../components/HomeModules/HomeHero.tsx) | The page's h1 and a plain GET form to `/new-york/browse`. Works with no script. |
+| HomeHero | server | [`HomeHero.tsx`](../../components/HomeModules/HomeHero.tsx) | The page's h1 and a plain GET form to `/new-york/browse`. The form needs no script of its own, so it works before hydration. |
 | Eyebrow | server | [`HomeModules`](../../components/HomeModules) | Shared by the hero, Picks and gift guide. |
 | Select x 2, Input date | server | [`Select`](../../components/Select), [`Input`](../../components/Input) | Neighborhood, guests, and the day (starts as today, in New York time). |
 | Button | client | [`Button.tsx`](../../components/Button/Button.tsx) | The submit button, "Find something to do". The file is `'use client'`, so a button that only submits a form still ships as client code. |
@@ -346,7 +346,7 @@ flowchart TD
 | ContactForm | client | [`contact/ContactForm.tsx`](contact/ContactForm.tsx) | Uses `useActionState`. Moves focus to the first invalid field or to the notice. Shows rate-limited, expired and failed notices. |
 | FormGuardFields | client | [`FormGuardFields`](../../components/FormGuardFields) | Client because the island imports it. Carries the token and the honeypot field. |
 | Input, Alert, Button | client | [`Input`](../../components/Input), [`Alert`](../../components/Alert), [`Button`](../../components/Button) | Client because the island imports them. |
-| submitSupportRequest | action | [`contact.ts`](../../server/actions/contact.ts) | Checks the guard (a refused guard looks like success), parses with zod, calls `consumeRateLimit('forms')`, then in one transaction runs `insertSupportRequest` and enqueues an ops-notice job through `enqueue`. |
+| submitSupportRequest | action | [`contact.ts`](../../server/actions/contact.ts) | Runs `runGuardedForm` in [`guardedForm.ts`](../../server/guardedForm.ts): checks the guard (a stale token answers `expired`; any other refusal looks like success), parses with zod, calls `consumeRateLimit('forms')`, then in one transaction runs `insertSupportRequest` and enqueues an ops-notice job through `enqueue`. |
 
 ### Accessibility statement (`/accessibility`)
 
@@ -406,7 +406,7 @@ flowchart TD
 | Component | Kind | File | Notes |
 | --- | --- | --- | --- |
 | RamblePicksPage | server | [`picks/[slug]/page.tsx`](picks/[slug]/page.tsx) | If `isSlug` fails, it is a 404 before any read (the build's placeholder slug ends there). Otherwise it renders `CollectionRoute` inside a `Suspense` with no fallback, because an unknown slug is a miss read with `cacheLife('uncached')`, which a prerender of the shell cannot hold: outside Suspense the repeat requests alternated between 200 and 500 (#1002). A real Pick renders on its first request and is then cached. |
-| CollectionRoute | streamed | [`picks/CollectionRoute.tsx`](picks/CollectionRoute.tsx) | Shared with the gift guide, which still awaits the read with no Suspense. For a Pick it runs inside the page's `Suspense`, so an unknown slug calls `notFound()` in the request; the response status is 200 with the not-found page and `noindex`, as on any not-found reached after the shell. `collectionMetadata` reads the same entry. |
+| CollectionRoute | streamed | [`picks/CollectionRoute.tsx`](picks/CollectionRoute.tsx) | Shared with the gift guide, which renders it inside the `Suspense` in `gifts/page.tsx`. For a Pick it runs inside the page's `Suspense`, so an unknown slug calls `notFound()` in the request; the response status is 200 with the not-found page and `noindex`, as on any not-found reached after the shell. `collectionMetadata` reads the same entry. |
 | getCollectionPage(kind, slug) | cached | [`collections.ts`](../../server/collections.ts) | `cacheLife` `editorial`, tags `catalog` and `pick(slug)`. Reads the Pick, then its experiences as home cards (`listHomeExperiences`, with covers), and tags each experience too. A miss is uncached; a non-slug is refused before the cache. |
 | PageError | server | [`PageError.tsx`](../../components/PageError/PageError.tsx) | Retry goes to the collection path. |
 | PageHeading, RetryAlert, Alert | server | [`RetryAlert.tsx`](../../components/PageError/RetryAlert.tsx) | The error frame. |
@@ -459,7 +459,7 @@ flowchart TD
 | Component | Kind | File | Notes |
 | --- | --- | --- | --- |
 | GuideEntryRoute | server | [`guide/[slugAndId]/page.tsx`](guide/[slugAndId]/page.tsx) | Parses the address with `parseExperienceAddress` (a bad address is a 404). Prerender uses `sample`. |
-| getExperiencePage(id) | cached | [`experiencePage.ts`](../../server/experiencePage.ts) | `cacheLife` `catalog`, tag `experience:<id>`. The same cached read the experience page uses. |
+| getExperiencePage(id) | cached | [`experiencePage.ts`](../../server/experiencePage.ts) | `cacheLife` `catalog`, tag `experience:<id>`, plus `taxonomy` through `getFilterOptions`. The same cached read the experience page uses, so it also reads photos and reviews. |
 | guideRedirectTarget() | server | [`src/lib/pages/guide.ts`](../../lib/pages/guide.ts) | Pure function in lib. A live experience gets a `permanentRedirect` to its experience page; a wrong or retired slug is redirected to the current guide URL. |
 | PageError | server | [`PageError.tsx`](../../components/PageError/PageError.tsx) | Retry goes to `guidePath(address)`. |
 | PageHeading, RetryAlert, Alert | server | [`RetryAlert.tsx`](../../components/PageError/RetryAlert.tsx) | The error frame. |
@@ -515,7 +515,7 @@ flowchart TD
 | PageHeading, RetryAlert, Alert | server | [`RetryAlert.tsx`](../../components/PageError/RetryAlert.tsx) | The error frame. |
 | Button (Try again) | client | [`Button.tsx`](../../components/Button/Button.tsx) | A client module, so it ships even from this server-rendered form. |
 | hostPageView() | server | [`host.ts`](../../lib/pages/host.ts) | Pure function. Builds the avatar initial, about paragraphs, the browse view, and cancellation (shared text, or one row per experience). |
-| BrowseResults | server | [`BrowseResults.tsx`](../../components/BrowseResults/BrowseResults.tsx) | The host's experiences. The same component as the home and browse pages. |
+| BrowseResults | server | [`BrowseResults.tsx`](../../components/BrowseResults/BrowseResults.tsx) | The host's experiences. The same component as the browse, landing and Picks pages. |
 | BrowseResultsList | client | [`BrowseResultsList.tsx`](../../components/BrowseResults/BrowseResultsList.tsx) | Client so the cards cross as plain data. |
 
 ### Private session request (`/experiences/[slugAndId]/private-session`)
@@ -555,15 +555,15 @@ flowchart TD
 | Component | Kind | File | Notes |
 | --- | --- | --- | --- |
 | PrivateSessionPage | server | [`private-session/page.tsx`](experiences/[slugAndId]/private-session/page.tsx) | Static metadata. `params` is passed down as a promise, so the page itself reads nothing. The fallback is `PageHeading` plus `Skeleton`. |
-| PrivateSessionContent | streamed | [`PrivateSessionContent.tsx`](experiences/[slugAndId]/private-session/PrivateSessionContent.tsx) | A bad address or an experience a guest cannot see is a 404. Then `connection()`: the token and today's date in New York are per request. |
+| PrivateSessionContent | streamed | [`PrivateSessionContent.tsx`](experiences/[slugAndId]/private-session/PrivateSessionContent.tsx) | A bad address is a 404. Then `connection()`: the token and today's date in New York are per request. Then the read: an experience a guest cannot see is a 404. |
 | getExperiencePage(id) | cached | [`experiencePage.ts`](../../server/experiencePage.ts) | `cacheLife` `catalog`, tag `experience:<id>`. Shared with the experience page, which links here. |
 | issueFormGuardToken(), venueToday() | server | [`formGuard.ts`](../../server/formGuard.ts), [`venue.ts`](../../lib/venue.ts) | Pure functions. |
 | PageError | server | [`PageError.tsx`](../../components/PageError/PageError.tsx) | Retry goes to `privateSessionPath(address)`. |
 | PageHeading, RetryAlert, Alert | server | [`RetryAlert.tsx`](../../components/PageError/RetryAlert.tsx) | The error frame. |
 | Button (Try again) | client | [`Button.tsx`](../../components/Button/Button.tsx) | A client module, so it ships even from this server-rendered form. |
-| PrivateSessionForm | client | [`PrivateSessionForm.tsx`](experiences/[slugAndId]/private-session/PrivateSessionForm.tsx) | Date, group size, budget, name, email, message. Uses `useActionState`; after "sent" it offers a link back to the experience. |
+| PrivateSessionForm | client | [`PrivateSessionForm.tsx`](experiences/[slugAndId]/private-session/PrivateSessionForm.tsx) | Date, group size, budget, name, email, message. Uses `useActionState`; a refused form shows an error summary or a notice and takes focus; after "sent" it offers a link back to the experience. |
 | FormGuardFields, Input, Textarea, Alert, Button | client | [`components`](../../components) | Client because the island imports them. |
-| requestPrivateSession | action | [`privateSession.ts`](../../server/actions/privateSession.ts) | Same shape as the contact action: guard, id check, zod with today's date, rate limit, then in one transaction `insertPrivateRequest` plus an ops-notice job. Emails go to ops, not the host. |
+| requestPrivateSession | action | [`privateSession.ts`](../../server/actions/privateSession.ts) | The same `runGuardedForm` as the contact action: guard, id check, zod with today's date, rate limit, then in one transaction `insertPrivateRequest` plus an ops-notice job. Emails go to ops, not the host. |
 
 ### Gifting (`/gifts`, `/gift/[token]`, `/gifts/checkout/[experienceId]`)
 
@@ -589,7 +589,7 @@ flowchart TD
   RG["RedeemAGiftPage<br/>/gift/token"]:::server
   RPH["RoutePlaceholder"]:::server
   GCP["GiftCheckoutPage<br/>/gifts/checkout/experienceId"]:::server
-  UP["UnknownPage x 3"]:::server
+  UP["UnknownPage x 4"]:::server
 
   GP --> GC
   GC -.-> GS
@@ -617,7 +617,7 @@ flowchart TD
 | RedeemAGiftPage | server | [`gift/[token]/page.tsx`](../(checkout)/(site)/gift/[token]/page.tsx) | `/gift/<token>`. A placeholder: title "Redeem a gift", "Covers PRD-33", and the token printed on the page. |
 | RoutePlaceholder | server | [`RoutePlaceholder.tsx`](../../components/RoutePlaceholder.tsx) | The shared stub component. |
 | GiftCheckoutPage | server | [`gifts/checkout/[experienceId]/page.tsx`](../(checkout)/(site)/gifts/checkout/[experienceId]/page.tsx) | `/gifts/checkout/<experienceId>`. Also a `RoutePlaceholder`: "Gift checkout", PRD-33. |
-| UnknownPage x 3 | server | [`gift/page.tsx`](../(checkout)/(site)/gift/page.tsx), [`gift/[...unknown]`](../(checkout)/(site)/gift/[...unknown]), [`gifts/checkout/page.tsx`](../(checkout)/(site)/gifts/checkout/page.tsx), [`gifts/checkout/[...unknown]`](../(checkout)/(site)/gifts/checkout/[...unknown]) | `/gift`, `/gift/a/b`, `/gifts/checkout` and below call `notFoundPerRequest()`: a 404 by design. |
+| UnknownPage x 4 | server | [`gift/page.tsx`](../(checkout)/(site)/gift/page.tsx), [`gift/[...unknown]`](../(checkout)/(site)/gift/[...unknown]), [`gifts/checkout/page.tsx`](../(checkout)/(site)/gifts/checkout/page.tsx), [`gifts/checkout/[...unknown]`](../(checkout)/(site)/gifts/checkout/[...unknown]) | `/gift`, `/gift/a/b`, `/gifts/checkout` and below call `notFoundPerRequest()`: the not-found page by design, with status 200 (see below). |
 
 ### Not found and errors
 
@@ -638,7 +638,7 @@ flowchart TD
   EN["ErrorNotice<br/>focuses its heading"]:::client
   PH["PageHeading, Button"]:::server
   GL["GlobalError<br/>root layout failed"]:::client
-  CE["checkout error.tsx, site error.tsx<br/>gift routes only"]:::client
+  CE["checkout error.tsx, site error.tsx<br/>cover the gift routes"]:::client
 
   UP --> NF
   NF --> NN
@@ -655,19 +655,19 @@ flowchart TD
 | UnknownPage | server | [`[...unknown]/page.tsx`](<[...unknown]/page.tsx>) | A guest URL no route matches. Calls `notFound()` directly, with no per-request wrapper, unlike the gift routes. |
 | NotFound | server | [`not-found.tsx`](not-found.tsx) | Boundary for every guest route that calls `notFound()`. Renders inside the guest layout, so the header and footer stay. |
 | NotFoundNotice | server | [`NotFoundNotice.tsx`](../../components/NotFoundNotice.tsx) | "Not found" heading, body, and a link home. Copy from `commonCopy.notFound`. |
-| PageHeading, ButtonLink | server | [`PageHeading.tsx`](../../components/PageHeading.tsx), [`Button`](../../components/Button) | The heading and the home link. |
+| PageHeading, ButtonLink | server | [`PageHeading.tsx`](../../components/PageHeading.tsx), [`Button`](../../components/Button) | The heading and the home link. `ButtonLink` is a server component in `ButtonLink.tsx`; only `Button.tsx` beside it is a client module. |
 | HelpNotFound | server | [`help/not-found.tsx`](help/not-found.tsx) | Overrides the boundary above for `/help/*` only. |
 | GroupError | client | [`error.tsx`](error.tsx) | The Next error boundary for a throw during render in a guest page. Inside the guest layout, so the frame stays. The prop is named `retry`. |
 | ErrorNotice | client | [`ErrorNotice.tsx`](../../components/ErrorNotice.tsx) | Client because the error files import it; it has no `'use client'` of its own. Focuses its heading on mount so the error is announced. The Try again button calls `retry`, so it needs script. |
 | PageHeading, Button | server | [`PageHeading.tsx`](../../components/PageHeading.tsx), [`Button`](../../components/Button) | Imported by `ErrorNotice`. |
 | GlobalError | client | [`global-error.tsx`](../global-error.tsx) | The last resort when the root layout fails. Brings its own html, head and main, with base and token CSS only. Uses the same `ErrorNotice`. |
-| checkout error.tsx, site error.tsx | client | [`(checkout)/error.tsx`](../(checkout)/error.tsx), [`(checkout)/(site)/error.tsx`](../(checkout)/(site)/error.tsx) | Gift routes only. The `(site)` error keeps the guest frame from its layout. The group-level one wraps `ErrorNotice` in `ErrorFrame`, not `GuestShell`, to keep the nav code out of a client module. |
+| checkout error.tsx, site error.tsx | client | [`(checkout)/error.tsx`](../(checkout)/error.tsx), [`(checkout)/(site)/error.tsx`](../(checkout)/(site)/error.tsx) | They cover the gift routes, and the other `(checkout)` routes mapped elsewhere. The `(site)` error keeps the guest frame from its layout. The group-level one wraps `ErrorNotice` in `ErrorFrame`, not `GuestShell`, to keep the nav code out of a client module. |
 
 ## What arrives when (home page)
 
 1. Shell. The layout, skip link, header, footer and `HomeSkeleton`. The header shows signed-out. No page content is in the shell, because `HomeContent` waits for the request before it reads anything.
 2. Streamed in. The banner and the signed-in account control replace their fallbacks. `HomeContent` replaces the skeleton in one piece: hero, rails, Picks, gift guide, this week and the reassurance row arrive together, not one by one.
-3. Hydration. Two islands: `SiteMenu` and the hero's submit `Button`. The search form, the chips and every card link work with scripting off.
+3. Hydration. The islands are `SiteMenu` and the hero's submit `Button`. The search form, the chips and the card links are plain HTML, so they work before hydration. With scripting off, the page stays on its loading fallback, because the streamed content needs a script to be put in place.
 
 ## The key user path: the hero search
 
@@ -685,32 +685,32 @@ Five cached reads feed the home page, on five kinds of tag. Each change goes thr
 | --- | --- | --- |
 | Home modules saved (`homeModules`) | `home`, which rebuilds `getHomeContent` | After the tag is cleared. |
 | A Pick or gift guide changes | `home`, plus its own `pick:<slug>` or `giftGuide` tag | After the tag is cleared. |
-| An experience's sessions or photos change | `experience:<id>`, which reaches `getHomeContent`, `getThisWeek` and `getCoverPhotos` for any card that shows the experience | After the tag is cleared. `getHomeContent` tags every ID a Pick names, even one a guest cannot see yet, so publishing it adds its card. |
+| An experience's sessions, photos or reviews change | `experience:<id>`, which reaches `getHomeContent`, `getThisWeek` and `getCoverPhotos` for any card that shows the experience | After the tag is cleared. `getHomeContent` tags every ID a Pick names, even one a guest cannot see yet, so publishing it adds its card. |
 | A listing is published, edited or taken down | `catalog` (what `getThisWeek` is tagged with) and the experience's own tag | After the tag is cleared. |
 | Settings saved at `/ops/settings` (`updateSettings`) | `settings`: the banner, and the gift guide module's on/off | After the tag is cleared. A save of the stored values clears nothing. |
 | A category or neighborhood is added, renamed, moved, retired or brought back | `taxonomy` (the `taxonomy` change, from the ops editorial area) | Next request after the ops action; also when the editorial profile runs out (revalidate 1 hour). |
 | A booking or hold | Only `session:<id>`, which nothing on this page carries | "On this week" catches up when its minute-keyed entry rolls over, about 60 seconds. |
 | Help articles or legal documents change | `helpArticles`, or `legalDocument(doc)` | After the tag is cleared. |
-| A host's own settings change | `catalog`, which `getHostPage` carries | After the tag is cleared. An ops edit to a host's name or about text shows only when the catalog profile runs out. |
+| A host's name, slug, about text or time zone changes (the host's settings, or an ops edit) | `catalog`, which `getHostPage` carries, and `experience:<id>` for each of the host's experiences (`hostProfileChanges`) | After the tag is cleared. A change to the notice address alone clears nothing. |
 
 ## Worth knowing
 
 - The whole home page is streamed. `HomeContent` calls `connection()` before anything, so even the cached editorial content never reaches the static shell. Every visitor first sees `HomeSkeleton`. The comment gives the reason: the day and the week are request-time values.
 - The "On this week" cards bring their own covers, the Picks cards do not. `getHomeContent` reads with `covers: false`, then `HomeContent` makes a second read through `readGuestCovers`. `getThisWeek` reads with `covers: true`. That is two ways of getting a cover on one page.
 - A cover failure is silent, a content failure is not. A failed cover read renders cards without images; a failed content read shows `PageError`. A failed settings read inside the same try block also shows `PageError`, although the banner, which reads the same entry, quietly hides itself.
-- The only page-level client code on the home page is a submit button. `Button` is `'use client'`, and the hero is otherwise all server. `SiteMenu` is the other island, and it comes from the shell.
-- The gift guide depends on two switches. It needs `giftsEnabled` (settings, 5 minute revalidate) and a module row, so turning gifts off hides it only after the settings entry is cleared, and the home entry itself does not carry the settings.
+- The only page-level client code on the home page is the hero's submit button, from `Button.tsx`, which is `'use client'`. `SiteMenu` is the other island, and it comes from the shell.
+- The home page's gift guide module depends on two switches. It needs `giftsEnabled` (settings, 5 minute revalidate) and a module row, so turning gifts off hides it only after the settings entry is cleared, and the home entry itself does not carry the settings.
 - There is no root layout file. `(guest)/layout.tsx` renders `<html>`. Each route group (guest, checkout, host, ops) has its own, so html-level changes are made per group.
 - The home h1 can come from three places: the hero, `HomeTitle` (no hero), or the skeleton's hidden one while loading. `HomeEmpty` has its own through `PageHeading`.
-- Every data read has the same error path. A read that throws is caught, passed to `rethrowOrLog`, and shown as `PageError` with the page's heading kept. Its Try again is a GET form to the same address, so it works with no script. The Next error boundary (`error.tsx`) is the fallback for anything else, and its button needs script.
-- Misses are not cached, except on help. Legal, collection, host and experience reads switch to `cacheLife('uncached')` on a miss, so made-up addresses fill nothing. The help reads in `src/server/help.ts` keep the `editorial` profile on a miss, so a made-up help slug does fill a cache entry. Invalid slugs and ids are refused before the cache is asked.
+- Each page's main read has the same error path. A read that throws is caught, passed to `rethrowOrLog`, and shown as `PageError` with the page's heading kept. Its Try again is a GET form to the same address, so it works with no script. The Next error boundary (`error.tsx`) is the fallback for anything else, and its button needs script.
+- Misses are not cached, except on help. Legal, collection, host and experience reads switch to `cacheLife('uncached')` on a miss, so made-up addresses fill nothing. The help reads in `src/server/help.ts` keep the `editorial` profile on a miss, so a made-up help slug does fill a cache entry. Invalid collection and host slugs are refused before the cache is asked; the legal and experience reads check the key inside the cached function and use `uncached`.
 - Prerender uses fake params. `/help/[slug]` returns `_`, `/legal/[doc]` returns `sample` (which fails the schema), picks and hosts use placeholder slugs, and guide and private-session use `sample`. The build has no database, so each prerenders a not-found or a shell, and real pages render on first request.
 - Gift routes under `(checkout)` can return 200 for a 404. `notFoundPerRequest()` renders the not-found page with the CSP nonce, but the status is 200 because the render resumes from an empty shell. The guest catch-all uses plain `notFound()` with no such wrapper.
 - The gift guide reuses the Picks page. `/gifts` is `CollectionRoute` behind the `giftsEnabled` switch, read per request, so turning gifts off makes the page a 404. `/gift/[token]` and `/gifts/checkout/[experienceId]` are only `RoutePlaceholder` pages that print "Covers PRD-33" and the address value.
 - Guide entries redirect. A guide URL for an experience that has gone live gets a `permanentRedirect` to its experience page; a wrong slug is sent to the current one, since the id is the key.
 - Two forms, one pattern. Contact and private session both read per request (`connection()`) for a form-guard token, post to a server action that checks the guard, rate-limits on the `forms` counter, and writes the request plus an ops-notice job in one transaction. The private session request goes to ops, not to the host.
 - Client code arrives by import. `ErrorNotice` and the form fields have no `'use client'` but ship as client code because an island imports them. `Button` is itself a client module, so even the "server" Try again and Search buttons ship its code.
-- Host pages go stale for ops edits. `getHostPage` carries only `tags.catalog`. A host's own settings change clears it; an ops edit to a host's name or about text shows when the catalog profile runs out.
+- Host edits reach guests at once. A save of the name, slug, about text or time zone, by the host or by ops, clears `tags.catalog` and the tag of each of the host's experiences.
 - Not-found is per branch. Help has its own `not-found.tsx`; the checkout group has one that brings its own `GuestShell`. The host and ops groups have their own catch-alls and boundaries, not mapped here.
 
 Rendered view: https://defaultdave.github.io/ramble-pm/maps/home.html

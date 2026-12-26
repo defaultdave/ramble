@@ -2,7 +2,7 @@
 
 Routes: `/sign-in`, `/sign-in/confirm`, `/account` (the `/account` code is in [`../account/`](../account/)).
 
-Read from main at 2db68ea (2026-11-15). A PR that changes this tree (a component, a Suspense or client boundary, a cache tag, an action) updates this file in the same PR.
+Read from main at cd8c855 (2026-12-26). A PR that changes this tree (a component, a Suspense or client boundary, a cache tag, an action) updates this file in the same PR.
 
 How a guest asks for a sign-in link, confirms it, and reaches their bookings: every component from the layout down, which action or route handler sets the session, and how the caller and its roles are read. The guest layout, banner and footer are mapped in [`../README.md`](../README.md); this file keeps the account control and the session reads because they are the point of this map.
 
@@ -67,7 +67,7 @@ flowchart TD
 | SiteMenu | client | `src/components/GuestShell/SiteMenu.tsx` | Phone menu. The account control is its last item, so the same element renders twice on one page. |
 | HeaderAccount | streamed | `src/app/(guest)/HeaderAccount.tsx` | Reads `headers()` and asks whether a session exists. Wrapped in React `cache()` so the header and the phone menu share one read. Fallback: `AccountControl signedIn={false}`. A read that throws shows Sign in. |
 | readSession(headers) | server | `src/server/auth/session.ts` | Better Auth `api.getSession` on the request cookie. Returns id, user id, created and expiry times, or null. Does not read roles. |
-| AccountControl | server | `src/components/Header/AccountControl.tsx` | Signed out: a Sign in link to `/sign-in`. Signed in: a My bookings link to `/account` and a Sign out form that posts to `/api/auth/end-session`. No JavaScript needed. |
+| AccountControl | server | `src/components/Header/AccountControl.tsx` | Signed out: a Sign in link to `/sign-in`. Signed in: a My bookings link to `/account` and a Sign out form that posts to `/api/auth/end-session`. The link and form need no script of their own, but the signed-in version is streamed, so with scripting off the header stays on Sign in. |
 | Route page | server | `src/app/(guest)/` | The page for the route, in the `children` slot of the shell. Detailed in the diagrams below. |
 | Footer | server | `src/components/Footer/` | Site footer. |
 | VercelMeasurement and SentryBrowserScript | server | `src/server/analytics/`, `src/server/monitoring/` | Analytics and error-tracking scripts. |
@@ -141,7 +141,7 @@ flowchart TD
 | --- | --- | --- | --- |
 | ConfirmSignInPage | server | `src/app/(guest)/sign-in/confirm/page.tsx` | `/sign-in/confirm`. Metadata: noindex, nofollow, `referrer: origin` so the token does not leak in a Referer (and not `no-referrer`, which makes the form post send `Origin: null`). Same Suspense and skeleton as sign-in. |
 | ConfirmContent | streamed | `src/app/(guest)/sign-in/confirm/ConfirmContent.tsx` | Awaits `searchParams`. Checks the token shape with `ConfirmSignInSchema` (letters and digits, up to 128). It never calls Better Auth: opening the page uses nothing up. A bad token shows the expired notice and an "Ask for a new link" `ButtonLink`. |
-| ConfirmSignIn | server | `src/components/SignIn/ConfirmSignIn.tsx` | A plain HTML form: hidden `token` and `next`, one Sign in `Button`, posting to `/api/auth/confirm-sign-in`. Works with no JavaScript (the `Button` module itself is `'use client'`). |
+| ConfirmSignIn | server | `src/components/SignIn/ConfirmSignIn.tsx` | A plain HTML form: hidden `token` and `next`, one Sign in `Button`, posting to `/api/auth/confirm-sign-in`. The form itself needs no script (the `Button` module is `'use client'`), but it arrives in the streamed content, which a browser shows only once script runs. |
 | POST /api/auth/confirm-sign-in | action | `src/app/api/auth/confirm-sign-in/route.ts`, `src/server/auth/forms.ts` | A route handler, not a server action. Only POST is exported, so a prefetch or a mail scanner GET is a 405. Refuses a foreign Origin (403), then counts the client address on the `confirm_sign_in` surface (10 an hour; over it a 429 with `Retry-After`, counter down a 503; clients with no usable address share one `unknown` budget, as on `end_session`), reads at most 2048 bytes, rebuilds a GET to `/api/auth/magic-link/verify` and passes it to Better Auth. **Better Auth sets the session cookie here.** Answers 303 to `next`; a refused link goes to `/sign-in?next=…&error=INVALID_TOKEN`. |
 
 ### /account
@@ -187,12 +187,12 @@ flowchart TD
 
 1. **Shell.** Layout, header with a Sign in link, footer, and the page's heading with a text skeleton. Nothing on these three routes is cached; the only `'use cache'` read is the banner's settings.
 2. **Streamed in.** The banner, the real account control (Sign in, or My bookings and Sign out), and each page's content. Sign-in and confirm wait on `searchParams`; account waits on the session and then the bookings read.
-3. **Hydration.** `SiteMenu`, and on `/sign-in` only, `SignInForm`. The confirm page and sign out are plain form posts. Without scripting, the sign-in form does not submit through the action.
+3. **Hydration.** `SiteMenu`; on `/sign-in`, `SignInForm`; on `/sign-in/confirm`, the `Button` in the form. The confirm page and sign out are plain form posts. With scripting off the streamed parts stay on their fallbacks, so the sign-in form, the confirm button and the bookings list do not appear.
 
 ## The sign-in path
 
 1. A guest opens `/account` signed out. `AccountContent` redirects to `/sign-in?next=%2Faccount` through `signInHref`.
-2. They submit an email. The server action `requestSignInLink` goes through `handleSignInFormRequest`, which rate limits per address. The form says "if this address can sign in, a link is on its way", whether or not an account exists. While `EMAIL_MODE` is `sink` (email is off in the demo), an address with no role grant instead gets a `Continue` link on the page, to the same confirm page the email carries; a role holder still gets "a link is on its way" and its link goes to the dev mailbox only.
+2. They submit an email. The server action `requestSignInLink` goes through `handleSignInFormRequest`, which rate limits per client address and then per email address. The form says "if this address can sign in, a link is on its way", whether or not an account exists. While `EMAIL_MODE` is `sink` (email is off in the demo), an address with no role grant instead gets a `Continue` link on the page, to the same confirm page the email carries; a role holder still gets "a link is on its way" and its link goes to the dev mailbox only.
 3. The email, or the on-screen `Continue` link, goes to `/sign-in/confirm?token=…&next=…`, a page that only shows a button. This is so a mail scanner that fetches the link cannot use it up.
 4. The button posts to `/api/auth/confirm-sign-in`. `handleConfirmSignIn` refuses a foreign origin (403), then counts the client address on the `confirm_sign_in` surface (10 an hour; over it, 429 with `Retry-After`; counter down, 503), then asks Better Auth to verify the token; the session cookie is set on that response. A 303 sends the guest to `next`, so they land on `/account`. A used or expired link lands on `/sign-in` with a notice.
 5. Sign out is a form post to `/api/auth/end-session`, which, after the origin check, counts the client address on the `end_session` surface (30 per 10 minutes, apart from the tight `forms` surface; same 429 and 503 refusals), then calls Better Auth sign-out with the cookie and sends a 303 to `/`.
@@ -221,11 +221,11 @@ These routes have no tagged reads of their own, so nothing here is invalidated b
 - **The sign-in action calls the auth handler in process.** It builds a synthetic Request with an `Origin` header and passes it to `handleSignInFormRequest` rather than fetching its own API. The rate limit still applies because it lives in that handler.
 - **Better Auth's own limiter is off.** Its counter would sit in the memory of one serverless instance. The count is in the `rate_limits` table instead.
 - **The on-screen link is a known hole while email is off.** Anyone who types an existing guest's address is shown that guest's link and signs in as them. It is shown only when `EMAIL_MODE` is exactly `sink`, evaluated on the server, and never for an address holding a role grant. Turning email on removes it with no code change.
-- **Two ways to make a token.** `createSignInLinkToken` (`src/server/auth/signInLink.ts`) writes the same verification row as the plugin, for callers that need their own email wording. The `/sign-in` form uses the plugin's path.
+- **Two ways to make a token.** `createSignInLinkToken` (`src/server/auth/signInLink.ts`) writes the same verification row as the plugin, for callers that make the token themselves: `onScreenSignInLink` and `src/server/signInInvite.ts`. The `/sign-in` form uses it for the on-screen link and the plugin's path for every other request.
 - **The guest check in `readAccountBookings` is not what scopes the data.** `requireRole(caller, Guest, { ownerId: caller.userId })` compares the caller to itself. What limits the rows is the join on an email with `email_verified` true.
 - **The account redirect runs inside Suspense.** By then the shell has started streaming, so Next will most likely deliver it as a client-side redirect rather than a 307. Worth confirming in a browser trace.
 - **The auth proxy skips `/api`.** `src/proxy.ts` sets the CSP and nonce for pages but its matcher excludes `/api`, so the confirm, end-session and Better Auth responses carry only the headers the handlers set.
 
-Key files: `src/server/auth/` (auth, caller, forms, handler, session, signInLink, signInToken), `src/lib/signIn.ts`, `src/lib/auth.ts`, `src/lib/roleGrants.ts`, and the three route handlers under `src/app/api/auth/`.
+Key files: `src/server/auth/` (auth, caller, forms, handler, onScreenLink, refusal, session, signInLink, signInLinkEmail, signInToken), `src/lib/signIn.ts`, `src/lib/auth.ts`, `src/lib/roleGrants.ts`, and the three route handlers under `src/app/api/auth/`.
 
 Rendered view: https://defaultdave.github.io/ramble-pm/maps/sign-in-and-account.html

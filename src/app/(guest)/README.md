@@ -606,7 +606,7 @@ flowchart TD
 
 | Component | Kind | File | Notes |
 | --- | --- | --- | --- |
-| GiftGuidePage | server | [`gifts/page.tsx`](gifts/page.tsx) | Fixed title (the head cannot wait for the gifts switch), so `CollectionRoute` renders the canonical `<link>` for `/gifts` with the page itself. The fallback is `BrowseSkeleton filters={false}`. Inside the guest layout. |
+| GiftGuidePage | server | [`gifts/page.tsx`](gifts/page.tsx) | Fixed title. `generateMetadata` calls `connection()` and reads the gifts switch and the published guide: it names `/gifts` as canonical, and names none with gifts off, no published guide or a failed read. The fallback is `BrowseSkeleton filters={false}`. Inside the guest layout. |
 | GiftGuideContent | streamed | [`gifts/GiftGuideContent.tsx`](gifts/GiftGuideContent.tsx) | Calls `connection()`, reads the gifts switch, and returns a 404 when it is off. A failed read shows `PageError`. |
 | getCachedGuestSettings() | cached | [`siteSettings.ts`](../../server/siteSettings.ts) | `cacheLife` `settings`, tag `settings`. Read for `giftsEnabled`. |
 | CollectionRoute kind="gift_guide" | server | [`picks/CollectionRoute.tsx`](picks/CollectionRoute.tsx) | The same tree as a Pick (see Picks). |

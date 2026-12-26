@@ -17,7 +17,6 @@ import { makeDriverError } from '../../../../tests/support/driverError';
 // - an empty collection says so, worded for a page with no filters
 // - the link to browse carries no filter, for a guest who wants to narrow by day or party
 // - a framework control-flow error is rethrown and not logged
-// - the gift guide page carries its own canonical link, and a Pick page and an error view carry none
 // - the head is the collection's title with its summary and canonical address; a missing page and a failed read fall back to the kind's plain title, and the failed read logs only its digest and kind
 
 const server = vi.hoisted(() => ({ page: vi.fn(), logError: vi.fn() }));
@@ -177,25 +176,6 @@ describe('the collection route', () => {
     expect(
       screen.getByRole('link', { name: 'Pick a day or narrow it down' }),
     ).toHaveAttribute('href', '/new-york/browse');
-  });
-
-  it('links the gift guide to its canonical address', async () => {
-    render(await CollectionRoute({ kind: 'gift_guide', slug: null }));
-
-    const links = document.querySelectorAll('link[rel="canonical"]');
-    expect(links).toHaveLength(1);
-    expect(links[0]).toHaveAttribute('href', 'http://localhost:3000/gifts');
-  });
-
-  it.each([
-    ['a Pick', 'pick', false],
-    ['a failed gift guide', 'gift_guide', true],
-  ] as const)('renders no canonical link for %s', async (_name, kind, fail) => {
-    if (fail) server.page.mockRejectedValue(driverError);
-
-    render(await CollectionRoute({ kind, slug: null }));
-
-    expect(document.querySelector('link[rel="canonical"]')).toBeNull();
   });
 
   it('rethrows a framework control-flow error and logs nothing', async () => {

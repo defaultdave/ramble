@@ -12,10 +12,9 @@ import {
   collectionView,
   type CollectionPageKind,
 } from '@/lib/pages/picks';
-import { browsePath, giftGuidePath } from '@/lib/routes';
-import { canonicalUrl, pageMetadata } from '@/lib/seo';
+import { browsePath } from '@/lib/routes';
+import { pageMetadata } from '@/lib/seo';
 import { getCollectionPage } from '@/server/collections';
-import { env } from '@/server/env';
 import { rethrowOrLog } from '@/server/monitoring/rethrowOrLog';
 
 type CollectionProps = { kind: CollectionPageKind; slug: string | null };
@@ -59,24 +58,16 @@ export async function CollectionRoute({ kind, slug }: CollectionProps) {
 
   const { collection, experiences } = data;
   return (
-    <>
-      {/* The gift guide's head is fixed (whether it exists is a per-request switch), so its canonical comes with the page. */}
-      {kind === 'gift_guide' ? (
-        <link rel="canonical" href={canonicalUrl(env.APP_URL, giftGuidePath)} />
-      ) : null}
-      <LandingPage
-        heading={collection.title}
-        intro={
-          collection.intro ? <RichText content={collection.intro} /> : null
-        }
-        browseHref={browsePath}
-        results={
-          <div id={landingResultsId} data-reveal-without-script>
-            <BrowseResults {...collectionView(collection.items, experiences)} />
-          </div>
-        }
-        body={null}
-      />
-    </>
+    <LandingPage
+      heading={collection.title}
+      intro={collection.intro ? <RichText content={collection.intro} /> : null}
+      browseHref={browsePath}
+      results={
+        <div id={landingResultsId} data-reveal-without-script>
+          <BrowseResults {...collectionView(collection.items, experiences)} />
+        </div>
+      }
+      body={null}
+    />
   );
 }

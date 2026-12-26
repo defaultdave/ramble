@@ -36,6 +36,6 @@ Two routes sit outside every group. Both render per request and pass through the
 
 `lastmod` is written only for Picks, the gift guide, and category or neighborhood pages with published copy, from that record's `updatedAt`.
 
-Canonical addresses are relative paths resolved against `metadataBase` (`APP_URL`), which the guest layout sets. Each tree's map says which of its pages name one.
+Canonical addresses are relative paths resolved against `metadataBase` (`APP_URL`), which the guest layout sets. Each tree's map says which of its pages name one. Google reads a canonical only from `<head>`, so [`next.config.ts`](../../next.config.ts) adds Googlebot to `htmlLimitedBots`: its metadata is rendered in the head instead of streamed into the body.
 
 Rendered views of the same maps: https://defaultdave.github.io/ramble-pm/maps/

@@ -63,7 +63,7 @@ export function LegalDraftForm({
           <Button
             type="submit"
             name="intent"
-            value="publish"
+            value="confirm"
             variant="secondary"
           >
             {copy.actions.publish}

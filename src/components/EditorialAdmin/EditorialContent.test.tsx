@@ -5,6 +5,7 @@ import { GuideLinksForm } from './GuideLinksForm';
 import { GuidesList } from './GuidesList';
 import { LegalDocsList } from './LegalDocsList';
 import { LegalDraftForm } from './LegalDraftForm';
+import { LegalPublishConfirm } from './LegalPublishConfirm';
 import { LegalVersions } from './LegalVersions';
 import { PageCopyForm } from './PageCopyForm';
 import { PageCopyList } from './PageCopyList';
@@ -32,7 +33,7 @@ import {
 // - the links form requires the link-out address, takes the affiliate address as optional, and shows a refused address's sentence
 // - the legal list names each document with what is live, and offers a retry on a failed read
 // - the versions table links only a draft to its editor, says when empty, and offers a retry on a failed read
-// - the draft form carries the document and the draft, offers save and publish with the final-version warning; the new draft form has one button and no id
+// - the draft form carries the document and the draft, offers save and publish with the final-version warning; the confirm step posts the saved draft with the publish intent and links back to the editor; the new draft form has one button and no id
 // - the taxonomy lists show each term in order with its state in words; every button and link names its term; the first cannot move up, the last cannot move down
 // - every disabled move or retire button is described by the sentence that says why, and an enabled one is not
 // - the last term that is not retired has a disabled retire button and says why; a retired term offers to be brought back
@@ -258,11 +259,36 @@ describe('the legal admin', () => {
     );
     expect(screen.getByRole('button', { name: 'Publish' })).toHaveAttribute(
       'value',
-      'publish',
+      'confirm',
     );
     expect(
       screen.getByText(/a published version cannot be edited/),
     ).toBeVisible();
+  });
+
+  it('asks to publish with a form carrying the saved draft and the publish intent', () => {
+    render(<LegalPublishConfirm version={draftVersion} publish={noop} />);
+    const step = screen.getByRole('form', {
+      name: 'Publish Marketplace terms, version 3?',
+    });
+    expect(Object.fromEntries(new FormData(step as HTMLFormElement))).toEqual({
+      doc: draftVersion.doc,
+      id: draftVersion.id,
+      title: draftVersion.title,
+      body: JSON.stringify(draftVersion.body),
+    });
+    const button = within(step).getByRole('button', {
+      name: 'Publish this version',
+    });
+    expect(button).toHaveAttribute('name', 'intent');
+    expect(button).toHaveAttribute('value', 'publish');
+    expect(within(step).getByText(draftVersion.title)).toBeVisible();
+    expect(
+      within(step).getByText(/a published version cannot be edited/),
+    ).toBeVisible();
+    expect(
+      within(step).getByRole('link', { name: 'Keep editing' }),
+    ).toHaveAttribute('href', `/ops/editorial/legal/terms/${draftVersion.id}`);
   });
 
   it('starts a draft with one button and no id', () => {

@@ -59,7 +59,7 @@ import {
 // - every action checks the caller first: a caller sent away reads and saves nothing
 // - page copy: an unreadable form goes to the list, a refused form returns to its page with the fields and saves nothing, a save passes the button's intent and returns with what it did
 // - guide links: a refused form, a gone entry and an entry no longer guide-only save nothing; a save replaces only the two links in the stored content and reports what the save answered
-// - legal: a bad document key leaves for the documents; a started draft shows on the versions; the save button never publishes; the publish button publishes after a save that came through only; a final version is not published
+// - legal: a bad document key leaves for the documents; a started draft shows on the versions; the save button never publishes; asking to publish saves and goes to the confirm step without publishing; the publish button publishes after a save that came through only; a final version is not published
 // - taxonomy: an unreadable form or click is stale; a refused form returns to its own form; a refusal of the form's field returns to it, and everything else shows on the lists
 
 const ops = { userId: 'u', roles: ['ops'], hostIds: [] };
@@ -291,6 +291,22 @@ describe('the legal actions', () => {
         saveLegalDraftAction(form({ ...fields, id, intent: 'save' })),
       ),
     ).toBe(`/ops/editorial/legal/terms/${id}?notice=saved`);
+    expect(mocks.publishLegalDraft).not.toHaveBeenCalled();
+  });
+
+  it('saves and goes to the confirm step, publishing nothing', async () => {
+    mocks.saveLegalDraft.mockResolvedValue({ status: 'saved', value: {} });
+
+    expect(
+      await destination(
+        saveLegalDraftAction(form({ ...fields, id, intent: 'confirm' })),
+      ),
+    ).toBe(`/ops/editorial/legal/terms/${id}?confirm=1`);
+    expect(mocks.saveLegalDraft).toHaveBeenCalledWith(
+      ops,
+      id,
+      expect.objectContaining({ title: 'Terms' }),
+    );
     expect(mocks.publishLegalDraft).not.toHaveBeenCalled();
   });
 

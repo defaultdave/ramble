@@ -26,6 +26,8 @@ export { LegalVersions } from './LegalVersions';
 export type { LegalVersionsProps } from './LegalVersions';
 export { LegalDraftForm } from './LegalDraftForm';
 export type { LegalDraftFormProps } from './LegalDraftForm';
+export { LegalPublishConfirm } from './LegalPublishConfirm';
+export type { LegalPublishConfirmProps } from './LegalPublishConfirm';
 export { TaxonomyLists } from './TaxonomyLists';
 export type { TaxonomyListsProps } from './TaxonomyLists';
 export { TaxonomyTermForm } from './TaxonomyTermForm';

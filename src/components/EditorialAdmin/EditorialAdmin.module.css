@@ -17,6 +17,16 @@
   gap: var(--space-3);
 }
 
+.savedTitle {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.savedTitle dd {
+  margin: 0;
+  font-weight: var(--font-weight-semibold);
+}
+
 .rows {
   display: flex;
   flex-direction: column;

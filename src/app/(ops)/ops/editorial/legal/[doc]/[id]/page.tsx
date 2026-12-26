@@ -2,7 +2,10 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
 import { ActionNotice } from '@/components/ActionNotice';
-import { LegalDraftForm } from '@/components/EditorialAdmin';
+import {
+  LegalDraftForm,
+  LegalPublishConfirm,
+} from '@/components/EditorialAdmin';
 import { OpsAccessDenied } from '@/components/OpsShell';
 import { PageHeading } from '@/components/PageHeading';
 import { opsEditorialContentCopy } from '@/lib/copy/opsEditorialContent';
@@ -16,6 +19,7 @@ import {
   legalRedirect,
   legalVersionPath,
   parseLegalDocParam,
+  showsPublishConfirm,
 } from '@/lib/editorialLegal';
 import { isDraft } from '@/lib/legal';
 import { noticeText, parseNotice, parseProblemFields } from '@/lib/opsForm';
@@ -60,14 +64,18 @@ export default async function EditLegalDraftPage({
           parseNotice(query.notice, legalNoticeCodes),
         )}
       />
-      <LegalDraftForm
-        doc={doc}
-        draftId={version.id}
-        title={version.title}
-        body={version.body}
-        problems={parseProblemFields(query.fields, legalFormFields)}
-        save={saveLegalDraftAction}
-      />
+      {showsPublishConfirm(query.confirm, version) ? (
+        <LegalPublishConfirm version={version} publish={saveLegalDraftAction} />
+      ) : (
+        <LegalDraftForm
+          doc={doc}
+          draftId={version.id}
+          title={version.title}
+          body={version.body}
+          problems={parseProblemFields(query.fields, legalFormFields)}
+          save={saveLegalDraftAction}
+        />
+      )}
     </PageHeading>
   );
 }

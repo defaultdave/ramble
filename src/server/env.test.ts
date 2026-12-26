@@ -127,6 +127,25 @@ describe('environment', () => {
     });
   });
 
+  describe('SITE_INDEXING', () => {
+    it.each([
+      [undefined, 'off'],
+      ['', 'off'],
+      ['off', 'off'],
+      ['on', 'on'],
+    ])('reads %j as %s', async (value, expected) => {
+      vi.stubEnv('SITE_INDEXING', value);
+
+      expect((await loadEnv()).SITE_INDEXING).toBe(expected);
+    });
+
+    it('fails at import for a value that is neither', async () => {
+      vi.stubEnv('SITE_INDEXING', 'true');
+
+      await expect(loadEnv()).rejects.toThrow(/SITE_INDEXING/);
+    });
+  });
+
   describe('BETTERSTACK_HEARTBEAT_URL', () => {
     it.each([undefined, ''])('reads %j as not configured', async (value) => {
       vi.stubEnv('BETTERSTACK_HEARTBEAT_URL', value);

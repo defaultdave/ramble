@@ -15,7 +15,7 @@ import { makeDriverError } from '../../../../../tests/support/driverError';
 // - both branches of the results are wrapped in the element that is shown with scripting off
 // - an empty page is worded for a page with no filters
 // - a framework control-flow error is rethrown and not logged, by the page and by its results
-// - the head names the page, with the description only when one is written; an unknown page and a failed read fall back to the plain title, and the failed read logs only its digest and kind
+// - the head names the page and its canonical address, with the description only when one is written; an unknown page and a failed read fall back to the plain title, and the failed read logs only its digest and kind
 
 const server = vi.hoisted(() => ({
   landing: vi.fn(),
@@ -275,7 +275,11 @@ describe('the landing head', () => {
   it('names the page and describes it when the editor wrote a description', async () => {
     expect(
       await landingMetadata({ kind: 'category', slug: 'cooking' }),
-    ).toEqual({ title: copy.heading, description: copy.metaDescription });
+    ).toEqual({
+      title: copy.heading,
+      description: copy.metaDescription,
+      alternates: { canonical: '/new-york/things-to-do/cooking' },
+    });
   });
 
   it('has no description until one is written', async () => {
@@ -286,7 +290,10 @@ describe('the landing head', () => {
 
     expect(
       await landingMetadata({ kind: 'category', slug: 'cooking' }),
-    ).toEqual({ title: 'Cooking experiences in New York' });
+    ).toEqual({
+      title: 'Cooking experiences in New York',
+      alternates: { canonical: '/new-york/things-to-do/cooking' },
+    });
   });
 
   it('is the plain title for a page the catalog does not have', async () => {

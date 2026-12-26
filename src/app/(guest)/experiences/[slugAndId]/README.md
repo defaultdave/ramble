@@ -24,7 +24,7 @@ flowchart TD
 
   L["GuestLayout<br/>see the guest layout map"]:::server
   R["ExperienceRoute<br/>parses the address, builds the view"]:::server
-  M["generateMetadata<br/>title and description"]:::server
+  M["generateMetadata<br/>title, description, canonical"]:::server
   G["generateStaticParams<br/>one sample address"]:::server
   P["parseExperienceAddress<br/>slug and id"]:::server
   GEP["getExperiencePage<br/>cached read"]:::cached
@@ -74,7 +74,7 @@ flowchart TD
 | --- | --- | --- | --- |
 | GuestLayout | server | [`layout.tsx`](../../layout.tsx) | Shared by every guest page. Mapped in [the guest layout map](../../README.md). |
 | ExperienceRoute | server | [`page.tsx`](./page.tsx) | Parses the address, loads the page data and the settings in parallel, and builds the view. A bad address is a 404. A failed read shows `PageError` with a retry link. |
-| generateMetadata | server | [`page.tsx`](./page.tsx) | Reads the same cached `getExperiencePage` entry for the title and description. A failed read falls back to the plain title. |
+| generateMetadata | server | [`page.tsx`](./page.tsx) | Reads the same cached `getExperiencePage` entry for the title, description and canonical address, which carries the current slug. It reads the guest settings too, as the page does, so a failed read of either falls back to the plain title and names no canonical. |
 | generateStaticParams | server | [`page.tsx`](./page.tsx) | Returns one sample address, `sample`, so the route has a static param to build from. |
 | parseExperienceAddress | server | [`src/lib/routes.ts`](../../../../lib/routes.ts) | A plain function. Splits the slug from the id. |
 | getExperiencePage | cached | [`src/server/experiencePage.ts`](../../../../server/experiencePage.ts) | `cacheLife('catalog')`, tag `experience:<id>`. A missing experience is not cached (it switches to the `uncached` profile). Also reads the experience's rating and its newest visible reviews ([`reviewsRead.ts`](../../../../server/db/reviewsRead.ts)), so a new review clears it through the same tag. |

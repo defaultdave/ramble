@@ -23,7 +23,7 @@ import { makeDriverError } from '../../../../../tests/support/driverError';
 // - the booking controls are handed the experience's booking basics (paused as settings say), the address's query unread, and the page's own address
 // - a failed read logs only the digest and kind and renders the error state, which retries at the page's own address
 // - a framework control-flow error is rethrown and not logged
-// - the head names the experience and describes it; a failed read falls back to the plain title and logs only its digest and kind, as the page does
+// - the head names the experience, describes it, and names its current address as canonical; a not-found or error head names none; a failed read falls back to the plain title and logs only its digest and kind, as the page does
 
 const server = vi.hoisted(() => ({
   page: vi.fn(),
@@ -279,6 +279,24 @@ describe('the experience head', () => {
     expect(await generateMetadata(props(address))).toEqual({
       title: 'Sunset kayak on the Hudson',
       description: 'Paddle out as the light goes gold.',
+      alternates: { canonical: `/experiences/sunset-kayak-${id(1)}` },
+    });
+  });
+
+  it('names the current slug as canonical for an outdated address', async () => {
+    expect(await generateMetadata(props(`old-name-${id(1)}`))).toHaveProperty(
+      'alternates',
+      {
+        canonical: `/experiences/sunset-kayak-${id(1)}`,
+      },
+    );
+  });
+
+  it('names no canonical when the settings cannot be read, as the page shows its error view', async () => {
+    server.settings.mockRejectedValue(driverError);
+
+    expect(await generateMetadata(props(address))).toEqual({
+      title: 'Experience',
     });
   });
 

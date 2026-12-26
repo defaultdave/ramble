@@ -20,6 +20,7 @@ import {
   landingView,
   type LandingKind,
 } from '@/lib/pages/landing';
+import { pageMetadata } from '@/lib/seo';
 import { minuteAsOf } from '@/lib/time';
 import { getBrowseResults } from '@/server/browse';
 import { getLandingData } from '@/server/landing';
@@ -35,8 +36,10 @@ export async function landingMetadata({
   try {
     const data = await getLandingData(kind, slug);
     if (!data) return { title: landingFallbackTitle };
-    const { title, description } = landingHead(kind, data.name, data.copy);
-    return description === null ? { title } : { title, description };
+    return pageMetadata(
+      landingHead(kind, data.name, data.copy),
+      landingPath(kind, slug),
+    );
   } catch (error) {
     rethrowOrLog('The landing page head could not be read', error);
     // The page reads the same entry and shows the error state; the head names the page by its address, as that state's h1 does.

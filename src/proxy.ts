@@ -9,6 +9,7 @@ import {
   contentSecurityPolicyHeaderNames,
   enforcedHeaderName,
 } from '@/lib/securityHeaders';
+import { isSiteIndexable, noindexHeader } from '@/lib/seo';
 import { env } from '@/server/env';
 
 function freshNonce(): string {
@@ -56,6 +57,10 @@ export function proxy(request: NextRequest) {
   }
   const response = NextResponse.next({ request: { headers: requestHeaders } });
   response.headers.set(header.key, header.value);
+  // Set before the token headers, so their stronger value replaces this one.
+  if (!isSiteIndexable(env)) {
+    response.headers.set(noindexHeader.key, noindexHeader.value);
+  }
   for (const { key, value } of tokenRouteHeaders(request.nextUrl.pathname)) {
     response.headers.set(key, value);
   }

@@ -1,6 +1,13 @@
 import { NextRequest } from 'next/server';
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { config, proxy } from '@/proxy';
+
+const serverEnv = vi.hoisted(() => ({
+  NODE_ENV: 'test',
+  SITE_INDEXING: 'off',
+  VERCEL_ENV: undefined as string | undefined,
+}));
+vi.mock('@/server/env', () => ({ env: serverEnv }));
 
 const attacker = "script-src 'nonce-ATTACKER'";
 const enforced = 'content-security-policy';
@@ -24,6 +31,48 @@ function run(path: string, headers: Record<string, string> = {}) {
 }
 
 describe('proxy', () => {
+  beforeEach(() => {
+    serverEnv.SITE_INDEXING = 'off';
+    serverEnv.VERCEL_ENV = undefined;
+  });
+
+  describe('the noindex header', () => {
+    it.each([
+      ['off', undefined, 'noindex, nofollow'],
+      ['on', 'preview', 'noindex, nofollow'],
+      ['on', 'production', null],
+      ['on', undefined, null],
+    ] as const)(
+      'with indexing %s and VERCEL_ENV %s is %j',
+      (indexing, vercelEnv, expected) => {
+        serverEnv.SITE_INDEXING = indexing;
+        serverEnv.VERCEL_ENV = vercelEnv;
+
+        for (const path of ['/', '/robots.txt', '/sitemap/pages.xml']) {
+          expect(run(path).response.headers.get('x-robots-tag'), path).toBe(
+            expected,
+          );
+        }
+      },
+    );
+
+    it.each(['off', 'on'] as const)(
+      'keeps the stronger value on a token page with indexing %s',
+      (indexing) => {
+        serverEnv.SITE_INDEXING = indexing;
+
+        for (const path of [
+          '/orders/RMB-A3K7MN',
+          `/orders/RMB-A3K7MN?t=${'A'.repeat(43)}`,
+        ]) {
+          expect(run(path).response.headers.get('x-robots-tag'), path).toBe(
+            'noindex, nofollow, noarchive',
+          );
+        }
+      },
+    );
+  });
+
   it('enforces its own policy on a dynamic path and forwards the same policy to the renderer', () => {
     const { response, forwardedPolicy } = run('/ops');
     const policy = response.headers.get(enforced);

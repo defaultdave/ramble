@@ -60,7 +60,7 @@ flowchart TD
 
 | Component | Kind | File | Notes |
 | --- | --- | --- | --- |
-| GuestLayout | server | [`layout.tsx`](layout.tsx) | Owns html and body, fonts, base styles and metadata. |
+| GuestLayout | server | [`layout.tsx`](layout.tsx) | Owns html and body, fonts, base styles and metadata, with `metadataBase` from `APP_URL` for canonical addresses. It names no canonical itself, so a not-found page has none. |
 | GuestShell | server | [`GuestShell.tsx`](../../components/GuestShell/GuestShell.tsx) | Skip link, banner, Header, main, Footer. The page goes in main. |
 | SkipLink | server | [`SkipLink`](../../components/SkipLink) | Its links come from `mainLinks` and `footerGroups` in `src/lib/pages/siteNav.ts`, as do the Header and Footer links. |
 | GuestBanner | streamed | [`GuestBanner.tsx`](GuestBanner.tsx) | Calls `connection()`, so it renders per request. The fallback is nothing. A failed read leaves the banner out. |
@@ -177,6 +177,8 @@ flowchart TD
 | ThisWeekSection | server | [`ThisWeekSection.tsx`](../../components/HomeModules/ThisWeekSection.tsx) | The "On this week" row. |
 | ExperienceCardItem x n (horizontal) | server | [`ExperienceCardItem.tsx`](../../components/ExperienceCard/ExperienceCardItem.tsx) | Horizontal layout, h3. Up to the `thisWeekShown` cards. |
 | ReassuranceSection | server | [`ReassuranceSection.tsx`](../../components/HomeModules/ReassuranceSection.tsx) | Three fixed facts from `homeCopy`, each with an icon. |
+
+`/` names itself as canonical in `page.tsx`'s static metadata.
 
 ### Help center (`/help`)
 
@@ -414,6 +416,8 @@ flowchart TD
 | BrowseResults | server | [`BrowseResults.tsx`](../../components/BrowseResults/BrowseResults.tsx) | Fed by `collectionView()`, in the editor's order. The same component as the browse page. |
 | BrowseResultsList | client | [`BrowseResultsList.tsx`](../../components/BrowseResults/BrowseResultsList.tsx) | Client so the cards cross as plain data. Holds `ExperienceCardItem` and `TargetButton`. |
 
+`collectionMetadata` names `/picks/<slug>` as canonical; a missing page or a failed read names none.
+
 ### Guide entry (`/guide/[slugAndId]`)
 
 ```mermaid
@@ -467,6 +471,8 @@ flowchart TD
 | getBrowseResults(relatedQuery, minuteAsOf) | cached | [`browse.ts`](../../server/browse.ts) | `cacheLife` `browse`, tag `catalog` plus each experience. |
 | GuideRelated | server | [`GuideRelated.tsx`](../../components/GuideEntry/GuideRelated.tsx) | "Category you can book". Renders nothing when empty. |
 | ExperienceCardItem | server | [`ExperienceCardItem.tsx`](../../components/ExperienceCard/ExperienceCardItem.tsx) | The same card as the browse page. |
+
+`generateMetadata` names the entry's current guide address as canonical, whatever slug was asked for. A missing or live entry and a failed read name none.
 
 ### Host profile (`/hosts/[slug]`)
 
@@ -600,7 +606,7 @@ flowchart TD
 
 | Component | Kind | File | Notes |
 | --- | --- | --- | --- |
-| GiftGuidePage | server | [`gifts/page.tsx`](gifts/page.tsx) | Fixed title (the head cannot wait for the gifts switch). The fallback is `BrowseSkeleton filters={false}`. Inside the guest layout. |
+| GiftGuidePage | server | [`gifts/page.tsx`](gifts/page.tsx) | Fixed title (the head cannot wait for the gifts switch), so `CollectionRoute` renders the canonical `<link>` for `/gifts` with the page itself. The fallback is `BrowseSkeleton filters={false}`. Inside the guest layout. |
 | GiftGuideContent | streamed | [`gifts/GiftGuideContent.tsx`](gifts/GiftGuideContent.tsx) | Calls `connection()`, reads the gifts switch, and returns a 404 when it is off. A failed read shows `PageError`. |
 | getCachedGuestSettings() | cached | [`siteSettings.ts`](../../server/siteSettings.ts) | `cacheLife` `settings`, tag `settings`. Read for `giftsEnabled`. |
 | CollectionRoute kind="gift_guide" | server | [`picks/CollectionRoute.tsx`](picks/CollectionRoute.tsx) | The same tree as a Pick (see Picks). |

@@ -17,4 +17,25 @@ There is no `src/app/layout.tsx`. Each route group's own layout draws `<html>`.
 | Host area | `/host/*` | [`(host)/README.md`](<(host)/README.md>) |
 | Ops area | `/ops/*` | [`(ops)/README.md`](<(ops)/README.md>) |
 
+## Metadata routes
+
+Two routes sit outside every group. Both render per request and pass through the proxy, which sends `X-Robots-Tag: noindex, nofollow` while the site is not indexable (`isSiteIndexable` in [`lib/seo.ts`](../lib/seo.ts): `SITE_INDEXING=on` and not a preview deployment). A token page keeps its own stronger value.
+
+| Route | File | What it answers |
+| --- | --- | --- |
+| `/robots.txt` | [`robots.ts`](robots.ts) | Not indexable: everything disallowed, no sitemap. Indexable: the public pages, with the private paths disallowed and the three sitemaps listed. |
+| `/sitemap/pages.xml`, `/sitemap/experiences.xml`, `/sitemap/guides.xml` | [`sitemap.ts`](sitemap.ts) over [`server/sitemap.ts`](../server/sitemap.ts) | The same in both modes, with addresses built from `APP_URL`. A failed read is an error answer. |
+
+| Sitemap read | Profile and tags | Reaches |
+| --- | --- | --- |
+| Collections (Picks and the gift guide) | `editorial`, `home` and `giftGuide` | A Pick or gift guide publish or take-down. |
+| Category and neighborhood names (`getFilterOptions`) | `editorial`, `taxonomy` | A taxonomy change. |
+| Each term's copy (`getLandingData`) | `editorial`, `category:<slug>` or `neighborhood:<slug>` | A copy publish. |
+| Live and guide-only listings | `catalog`, `catalog` | A listing published, edited or taken down. |
+| Gifts switch (`getCachedGuestSettings`) | `settings`, `settings` | The gift guide is listed only while gifts are on. |
+
+`lastmod` is written only for Picks, the gift guide, and category or neighborhood pages with published copy, from that record's `updatedAt`.
+
+Canonical addresses are relative paths resolved against `metadataBase` (`APP_URL`), which the guest layout sets. Each tree's map says which of its pages name one.
+
 Rendered views of the same maps: https://defaultdave.github.io/ramble-pm/maps/

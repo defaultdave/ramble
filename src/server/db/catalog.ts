@@ -18,6 +18,11 @@ import {
   type Neighborhood,
   type RetiredSlug,
 } from '@/lib/catalog';
+import {
+  SitemapListingSchema,
+  sitemapUrlLimit,
+  type SitemapListing,
+} from '@/lib/seo';
 import { TaxonomyTermSchema, type TaxonomyTerm } from '@/lib/taxonomy';
 import { Role, requireRole, type Caller } from '@/server/auth/caller';
 import { dbRead } from './client';
@@ -64,6 +69,19 @@ export async function getGuestExperience(
     },
   });
   return row ? GuestExperienceSchema.parse(row) : null;
+}
+
+/** Every experience of one guest-visible status, as its sitemap needs it. */
+export async function listSitemapListings(
+  status: (typeof guestVisibleStatuses)[number],
+): Promise<SitemapListing[]> {
+  const rows = await dbRead
+    .select({ id: experiences.id, slug: experiences.slug })
+    .from(experiences)
+    .where(and(guestVisible, eq(experiences.status, status)))
+    .orderBy(asc(experiences.id))
+    .limit(sitemapUrlLimit + 1);
+  return SitemapListingSchema.array().parse(rows);
 }
 
 /** Asks for each term with its place in the list and whether it is retired, for ops. */

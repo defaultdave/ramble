@@ -3,6 +3,7 @@ import { Suspense } from 'react';
 import { BrowseSkeleton } from '@/components/BrowseSkeleton';
 import { isIndexable, parseFilters } from '@/lib/filters';
 import { browseResultsId } from '@/lib/pages/browse';
+import { browsePath } from '@/lib/routes';
 import { getBrowseTitle } from '@/server/browse';
 import { BrowseContent } from './BrowseContent';
 import styles from './page.module.css';
@@ -13,7 +14,9 @@ export async function generateMetadata({
   const query = parseFilters(await searchParams);
   return {
     title: await getBrowseTitle(query.filters),
-    robots: isIndexable(query) ? undefined : { index: false, follow: true },
+    ...(isIndexable(query)
+      ? { alternates: { canonical: browsePath } }
+      : { robots: { index: false, follow: true } }),
   };
 }
 

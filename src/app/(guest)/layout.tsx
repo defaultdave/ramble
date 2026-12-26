@@ -4,6 +4,7 @@ import { GuestShell } from '@/components/GuestShell';
 import { AccountControl } from '@/components/Header/AccountControl';
 import { VercelMeasurement } from '@/server/analytics/VercelMeasurement';
 import { SentryBrowserScript } from '@/server/monitoring/SentryBrowserScript';
+import { env } from '@/server/env';
 import { siteMetadata } from '@/lib/copy/meta';
 import '@/styles/base.css';
 import '@/styles/tokens.css';
@@ -14,6 +15,7 @@ import { HeaderAccount } from './HeaderAccount';
 
 export const metadata: Metadata = {
   ...siteMetadata,
+  metadataBase: new URL(env.APP_URL),
 };
 
 export default function GuestLayout({ children }: { children: ReactNode }) {

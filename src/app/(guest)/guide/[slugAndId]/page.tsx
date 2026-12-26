@@ -10,6 +10,7 @@ import {
   guideRedirectTarget,
 } from '@/lib/pages/guide';
 import { guidePath, parseExperienceAddress } from '@/lib/routes';
+import { guideCanonicalPath, pageMetadata } from '@/lib/seo';
 import { getExperiencePage } from '@/server/experiencePage';
 import { rethrowOrLog } from '@/server/monitoring/rethrowOrLog';
 import { RelatedContent } from './RelatedContent';
@@ -24,7 +25,11 @@ export async function generateMetadata({
   const address = parseExperienceAddress((await params).slugAndId);
   if (!address) return guideHead(null);
   try {
-    return guideHead(await getExperiencePage(address.id));
+    const data = await getExperiencePage(address.id);
+    return pageMetadata(
+      guideHead(data),
+      guideCanonicalPath(data?.experience ?? null),
+    );
   } catch (error) {
     rethrowOrLog('The guide entry head could not be read', error);
     // The page reads the same entry and shows the error state; the head only falls back to the plain title.

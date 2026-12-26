@@ -173,6 +173,26 @@ export function lines(
 /** What a card knows of a price option: its amount, and whether a guest holding it takes a space. */
 export type CardPriceOption = Pick<PriceOption, 'priceMinor' | 'usesSpace'>;
 
+function spaceTakingPrices(options: readonly CardPriceOption[]): number[] {
+  return options
+    .filter((option) => option.usesSpace)
+    .map((option) => option.priceMinor);
+}
+
+/**
+ * The lowest and highest per-person price among the options that take a space, or among every option
+ * when none does, as the booking bar and panel price an experience. Null when there is no option.
+ */
+export function priceRange(
+  options: readonly CardPriceOption[],
+): { lowMinor: number; highMinor: number } | null {
+  const paying = spaceTakingPrices(options);
+  const pool =
+    paying.length > 0 ? paying : options.map((option) => option.priceMinor);
+  if (pool.length === 0) return null;
+  return { lowMinor: Math.min(...pool), highMinor: Math.max(...pool) };
+}
+
 /**
  * The per-person price a browse or home card shows: the lowest price among the options that take a
  * space, with "From" only when those prices differ (an adult and a child price). An option that
@@ -182,9 +202,7 @@ export type CardPriceOption = Pick<PriceOption, 'priceMinor' | 'usesSpace'>;
 export function cardPriceLabel(
   options: readonly CardPriceOption[],
 ): string | null {
-  const prices = options
-    .filter((option) => option.usesSpace)
-    .map((option) => option.priceMinor);
+  const prices = spaceTakingPrices(options);
   if (prices.length === 0) return null;
   const lowest = Math.min(...prices);
   return prices.some((price) => price !== lowest)

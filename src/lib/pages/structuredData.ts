@@ -1,5 +1,7 @@
+import { commonCopy } from '../copy/common';
 import { priceInputText } from '../money';
 import { orderCurrency } from '../orders';
+import { priceRange } from '../pricing';
 import { hasEnoughReviews, type Rating } from '../rating';
 import { canonicalUrl, experienceCanonicalPath } from '../seo';
 import { metaDescription, type ExperiencePageInput } from './experience';
@@ -8,19 +10,20 @@ type Source = Pick<ExperiencePageInput, 'experience' | 'place'> & {
   reviews: { rating: Rating | null };
 };
 
-function offersFor(amounts: readonly number[]) {
-  const low = Math.min(...amounts);
-  const high = Math.max(...amounts);
-  return low === high
+function offersFor({
+  lowMinor,
+  highMinor,
+}: NonNullable<ReturnType<typeof priceRange>>) {
+  return lowMinor === highMinor
     ? {
         '@type': 'Offer',
-        price: priceInputText(low),
+        price: priceInputText(lowMinor),
         priceCurrency: orderCurrency,
       }
     : {
         '@type': 'AggregateOffer',
-        lowPrice: priceInputText(low),
-        highPrice: priceInputText(high),
+        lowPrice: priceInputText(lowMinor),
+        highPrice: priceInputText(highMinor),
         priceCurrency: orderCurrency,
       };
 }
@@ -41,6 +44,14 @@ export function experienceShareContent(
   return { title: data.experience.name, detail: data.place.neighborhood.name };
 }
 
+/** What a Pick's share image names, or null for nothing there. */
+export function pickShareContent(
+  data: { collection: { title: string } } | null,
+): ShareImageContent | null {
+  if (data === null) return null;
+  return { eyebrow: commonCopy.nav.ramblePicks, title: data.collection.title };
+}
+
 /**
  * The text of the experience page's `application/ld+json` block, or null when the page describes no
  * product: nothing there, a guide entry, or nothing to charge.
@@ -52,7 +63,8 @@ export function experienceStructuredData(
   if (data === null) return null;
   const { experience, place, reviews } = data;
   const path = experienceCanonicalPath(experience);
-  if (path === null || experience.priceOptions.length === 0) return null;
+  const range = priceRange(experience.priceOptions);
+  if (path === null || range === null) return null;
   const { rating } = reviews;
   const product = {
     '@context': 'https://schema.org',
@@ -60,9 +72,7 @@ export function experienceStructuredData(
     name: experience.name,
     description: metaDescription(experience, place.neighborhood.name),
     url: canonicalUrl(appUrl, path),
-    offers: offersFor(
-      experience.priceOptions.map(({ priceMinor }) => priceMinor),
-    ),
+    offers: offersFor(range),
     ...(rating !== null && hasEnoughReviews(rating)
       ? {
           aggregateRating: {

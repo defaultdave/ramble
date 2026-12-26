@@ -1,5 +1,5 @@
-import { commonCopy } from '@/lib/copy/common';
 import { shareImageCopy } from '@/lib/copy/meta';
+import { pickShareContent } from '@/lib/pages/structuredData';
 import { getCollectionPage } from '@/server/collections';
 import {
   shareImage,
@@ -17,12 +17,5 @@ export default async function PickShareImage({
   params: Promise<{ slug: string }>;
 }) {
   const data = await getCollectionPage('pick', (await params).slug);
-  return shareImage(
-    data
-      ? {
-          eyebrow: commonCopy.nav.ramblePicks,
-          title: data.collection.title,
-        }
-      : null,
-  );
+  return shareImage(pickShareContent(data));
 }

@@ -9,6 +9,7 @@ import type { Rating } from '../rating';
 import {
   experienceShareContent,
   experienceStructuredData,
+  pickShareContent,
 } from './structuredData';
 
 // Behaviours under test, one per decision, branch or risk:
@@ -17,6 +18,8 @@ import {
 // - the rating is there from five reviews, with the page's average and count, and absent otherwise
 // - nothing there, a guide entry, and an experience with no price have no block
 // - a host's text cannot close the script element or add markup, and reads back unchanged
+// - a free option that takes no space does not set the low price
+// - a Pick's share image names Ramble Picks and its title, and nothing for a missing Pick
 // - the share image names a live experience and its neighborhood, and nothing for a missing one or a guide entry
 
 const appUrl = 'https://ramble.example';
@@ -75,6 +78,14 @@ describe('experienceStructuredData', () => {
       shape: 'a free child',
       options: [price('adult', 3000), price('child', 0)],
       offers: { '@type': 'AggregateOffer', lowPrice: '0', highPrice: '30' },
+    },
+    {
+      shape: 'a free adult who takes no space beside a paid child',
+      options: [
+        { ...price('adult', 0), usesSpace: false },
+        price('child', 4500),
+      ],
+      offers: { '@type': 'Offer', price: '45' },
     },
   ])('offers $shape', ({ options, offers }) => {
     expect(parsed(source({ priceOptions: options }))['offers']).toEqual({
@@ -137,5 +148,18 @@ describe('experienceShareContent', () => {
     },
   ])('answers for $shown', ({ data, expected }) => {
     expect(experienceShareContent(data)).toEqual(expected);
+  });
+});
+
+describe('pickShareContent', () => {
+  it.each([
+    {
+      shown: 'a published Pick',
+      data: { collection: { title: 'For a rainy day' } },
+      expected: { eyebrow: 'Ramble Picks', title: 'For a rainy day' },
+    },
+    { shown: 'a missing Pick', data: null, expected: null },
+  ])('answers for $shown', ({ data, expected }) => {
+    expect(pickShareContent(data)).toEqual(expected);
   });
 });

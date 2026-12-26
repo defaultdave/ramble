@@ -2,7 +2,7 @@
 
 Routes: `/experiences/[slugAndId]`
 
-Read from main at 2db68ea (2026-11-15). A PR that changes this tree (a component, a Suspense or client boundary, a cache tag, an action) updates this file in the same PR.
+Read from main at cd8c855 (2026-12-26). A PR that changes this tree (a component, a Suspense or client boundary, a cache tag, an action) updates this file in the same PR.
 
 ## Legend
 
@@ -73,16 +73,16 @@ flowchart TD
 | Component | Kind | File | Notes |
 | --- | --- | --- | --- |
 | GuestLayout | server | [`layout.tsx`](../../layout.tsx) | Shared by every guest page. Mapped in [the guest layout map](../../README.md). |
-| ExperienceRoute | server | [`page.tsx`](./page.tsx) | Parses the address, loads the page data and the settings in parallel, and builds the view. A bad address is a 404. A failed read shows `PageError` with a retry link. |
-| generateMetadata | server | [`page.tsx`](./page.tsx) | Reads the same cached `getExperiencePage` entry for the title, description and canonical address, which carries the current slug. It reads the guest settings too, as the page does, so a failed read of either falls back to the plain title and names no canonical. |
+| ExperienceRoute | server | [`page.tsx`](./page.tsx) | Parses the address, loads the page data and the settings in parallel, and builds the view. A bad address, or an experience that is missing or guide-only, is a not-found. A failed read shows `PageError` with a retry link. |
+| generateMetadata | server | [`page.tsx`](./page.tsx) | Reads the same cached `getExperiencePage` entry for the title, description and canonical address, which carries the current slug. It reads the guest settings too, as the page does, so a failed read of either falls back to the plain title and names no canonical. Only a live experience gets a canonical address. |
 | generateStaticParams | server | [`page.tsx`](./page.tsx) | Returns one sample address, `sample`, so the route has a static param to build from. |
 | parseExperienceAddress | server | [`src/lib/routes.ts`](../../../../lib/routes.ts) | A plain function. Splits the slug from the id. |
-| getExperiencePage | cached | [`src/server/experiencePage.ts`](../../../../server/experiencePage.ts) | `cacheLife('catalog')`, tag `experience:<id>`. A missing experience is not cached (it switches to the `uncached` profile). Also reads the experience's rating and its newest visible reviews ([`reviewsRead.ts`](../../../../server/db/reviewsRead.ts)), so a new review clears it through the same tag. |
+| getExperiencePage | cached | [`src/server/experiencePage.ts`](../../../../server/experiencePage.ts) | `cacheLife('catalog')`, tag `experience:<id>`, plus tag `taxonomy` handed up by the cached `getFilterOptions` ([`filterOptions.ts`](../../../../server/filterOptions.ts)) read inside it. A missing experience is not cached (it switches to the `uncached` profile). Also reads the experience's rating and its newest visible reviews ([`reviewsRead.ts`](../../../../server/db/reviewsRead.ts)), so a new review clears it through the same tag. |
 | getCachedGuestSettings | cached | [`src/server/siteSettings.ts`](../../../../server/siteSettings.ts) | `cacheLife('settings')`, tag `settings`. Gives `giftsEnabled` and `bookingsPaused`. |
 | buildExperiencePage | server | [`src/lib/pages/experience.ts`](../../../../lib/pages/experience.ts) | A plain function. Turns the rows plus `giftsEnabled` and `bookingsPaused` into the view the components render. The reviews part comes from `reviewsView` in [`reviewList.ts`](../../../../lib/reviewList.ts): null below five reviews, else the mean, the count, and the newest ten, each with a first name only. |
 | ExperiencePage | server | [`ExperiencePage.tsx`](../../../../components/ExperiencePage/ExperiencePage.tsx) | The static body. It takes two slots, `dates` and `booking`, that the route streams in. |
 | Breadcrumbs and Badge | server | [`ExperiencePage.tsx`](../../../../components/ExperiencePage/ExperiencePage.tsx) | Rendered inside the page body. |
-| ExperienceGallery | server | [`ExperienceGallery.tsx`](../../../../components/ExperienceGallery/ExperienceGallery.tsx) | Renders each `Photo` on the server, or a placeholder when there are none (the case locally). The lead `Photo` draws a hidden copy at the card's width first, which a guest who came from a card already has cached, then the full photo over it. |
+| ExperienceGallery | server | [`ExperienceGallery.tsx`](../../../../components/ExperienceGallery/ExperienceGallery.tsx) | Renders each `Photo` on the server, or a placeholder when there are none (the case locally with fake storage, where the seed skips photos). The lead `Photo` draws a hidden copy at the card's width first, which a guest who came from a card already has cached, then the full photo over it. |
 | GalleryStrip | client | [`GalleryStrip.tsx`](../../../../components/ExperienceGallery/GalleryStrip.tsx) | Wraps the server-rendered photos. It gives the strip a tab stop while it overflows, and if the strip stops overflowing while it has focus it keeps focus, with `tabindex` -1, until blur. |
 | Suspense: dates | streamed | [`page.tsx`](./page.tsx) | Fallback is `UpcomingSessionsSkeleton`. Fills the "Upcoming dates" section. |
 | UpcomingSessionsContent | streamed | [`UpcomingSessionsContent.tsx`](./UpcomingSessionsContent.tsx) | Awaits `searchParams` (for `?date=`) and `connection()`, then reads the time. |
@@ -160,7 +160,7 @@ flowchart TD
 
 1. **Shell.** The layout, header, gallery and every section render from the cached page data. The header shows signed-out, and the dates and booking slots show skeletons.
 2. **Streamed in.** The banner, the signed-in account control, the upcoming dates and the booking controls each replace their fallback as they finish. They read the clock and the address's `?date=`, which is why they cannot be part of the cached shell.
-3. **Hydration.** Five islands wake up: `SiteMenu`, `GalleryStrip`, `StickyAside`, and the bar and sheet or the panel. With scripting off, everything but those still renders.
+3. **Hydration.** Six islands wake up: `SiteMenu`, `GalleryStrip`, `StickyAside`, and the bar, sheet and panel (all three are rendered at every width; CSS hides what does not fit). The `Button` primitive inside them is `'use client'` too. With scripting off the cached shell renders, but the streamed parts stay on their fallbacks, because a script is what swaps them in.
 
 ## Pressing Continue
 
@@ -174,10 +174,10 @@ flowchart TD
 | --- | --- | --- |
 | Publishing or editing the experience, or taking it down | Tag `experience:<id>` (and the other tags the listing change names) through `tagsForChanges()` in [`src/lib/cacheTags.ts`](../../../../lib/cacheTags.ts). This clears `getExperiencePage` and `getUpcomingSessions`. | The next request rebuilds the shell and the session lists. |
 | Sessions or photos change, or the pulse job extends the schedule | Tag `experience:<id>` through `updateTagsForChanges()` or `revalidateTagsForChanges()` in [`src/server/cache/invalidate.ts`](../../../../server/cache/invalidate.ts). The pulse job in [`src/server/pulse.ts`](../../../../server/pulse.ts) uses the revalidate form. | An action's change shows on the next request. A job's change may show one response late (stale-while-revalidate). |
-| A hold is placed, released or superseded, a booking is made or cancelled, the cleanup job runs, or capacity changes | Tag `session:<id>` (a `spaces` change), which clears the remote `getSpacesLeft` entry for that session. | The next request reads the new count. The entry also lives only a few seconds (`spacesLeft`), for deadlines that pass without a write. |
-| A review is written | Tag `experience:<id>` (an `experience` change) through `updateTagsForChanges()`, called by `submitReview` in [`src/server/reviewForm.ts`](../../../../server/reviewForm.ts) after the commit. This clears the page above and every cached browse or home entry that lists the experience, whose cards show its rating. | The next request. |
+| A hold is placed, released or superseded, a booking is made or cancelled, the cleanup job runs, or capacity changes | Tag `session:<id>` (a `spaces` change), which clears the remote `getSpacesLeft` entry for that session. | The next request reads the new count; a write that uses the revalidate form (a confirmed, moved or cancelled booking, or the cleanup job) may show one response late. The entry also lives only a few seconds (`spacesLeft`), for deadlines that pass without a write. |
+| A review is written, or ops hide or unhide one | Tag `experience:<id>` (an `experience` change) through `updateTagsForChanges()`, called by `submitReview` in [`src/server/reviewForm.ts`](../../../../server/reviewForm.ts) after the commit, and by the hide and unhide actions in [`src/server/actions/opsReviews.ts`](../../../../server/actions/opsReviews.ts). This clears the page above and every cached browse or home entry that lists the experience, whose cards show its rating. | The next request. |
 | Site settings change (bookings paused, gifts on) | Tag `settings`, which clears `getCachedGuestSettings`. | The next request. |
-| A category or neighborhood is renamed | No tag reaches it. | When the `catalog` profile of the cached page runs out. |
+| A category or neighborhood is added, renamed, moved, retired or brought back | Tag `taxonomy` (a `taxonomy` change) through `updateTagsForChanges()`, called in [`src/server/db/taxonomy.ts`](../../../../server/db/taxonomy.ts). It clears `getFilterOptions` and, through it, `getExperiencePage`. | The next request. |
 
 Cached code never reads who is signed in. That is what the streamed `HeaderAccount` in the layout is for.
 
@@ -189,7 +189,7 @@ Cached code never reads who is signed in. That is what the streamed `HeaderAccou
 - `releaseHold` in [`src/server/actions/holds.ts`](../../../../server/actions/holds.ts) has no caller on this page yet. Its TODO names U-041, the booking sheet, as the first caller.
 - `BookingPanel`, `BookingModeSwitch` and `BookingChoices` carry no `'use client'` of their own but ship as client code because the islands import them.
 - `DatePicker` is imported directly into `BookingChoices`, not loaded lazily, so it ships with the booking islands.
-- The two streamed reads take the time from `new Date()`, with a TODO(U-005) to use the Clock port once it exists.
+- The two streamed reads take the time from `new Date()`, with a TODO(U-005) to read it from the Clock port, which exists at [`src/server/ports/clock`](../../../../server/ports/clock/).
 - Island list as approved in `.claude/standards/architecture.md` (client islands allowlist) and design doc section 4.1 in `ramble-pm/plan/01-design-doc.md`.
 
 Rendered view: https://defaultdave.github.io/ramble-pm/maps/experience-page.html

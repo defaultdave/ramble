@@ -2,7 +2,7 @@
 
 Routes: `/checkout/[holdId]`, `/checkout`, `/checkout/[...unknown]`
 
-Read from main at 2db68ea (2026-11-15). A PR that changes this tree (a component, a Suspense or client boundary, a cache tag, an action) updates this file in the same PR.
+Read from main at cd8c855 (2026-12-26). A PR that changes this tree (a component, a Suspense or client boundary, a cache tag, an action) updates this file in the same PR.
 
 ## Legend
 
@@ -94,10 +94,10 @@ flowchart TD
 | HoldNotFound | server | [page.tsx](<[holdId]/page.tsx>) | A `Header variant="checkout"` and `NotFoundNotice`, rendered rather than thrown, so the first flush has a heading and a stylesheet. |
 | EntityIdSchema.safeParse() | server | [catalog](<../../../lib/catalog.ts>) | A plain function. A malformed id is no hold, and no query is made. |
 | readDevice() | server | [device.ts](<../../../server/device.ts>) | A plain function. It reads the cookie and never sets one. No device means no hold. |
-| readCheckoutView(device, holdId) | server | [checkoutView.ts](<../../../server/db/checkoutView.ts>) | Uncached. One transaction reads the hold, session, experience, host, price lines and the database clock. It returns null for another device's hold, or one that is missing, a gift, paid or released, so a guessed id learns nothing. It then reads current terms and the waiver and builds the view with `buildCheckoutView()`. |
+| readCheckoutView(device, holdId) | server | [checkoutView.ts](<../../../server/db/checkoutView.ts>) | Uncached. One transaction reads the hold, session, experience, host, price lines, hold settings and the database clock, and a missing hold ends there. It then reads current terms and the waiver and calls `buildCheckoutView()`, which returns null for another device's hold, a gift's, or one already paid or released, so a guessed id learns nothing. |
 | getCachedGuestSettings() | cached | [siteSettings.ts](<../../../server/siteSettings.ts>) | Tag `settings`, cache profile `settings` (stale 60 s, revalidate 5 minutes, expire 1 hour). It runs in parallel with the hold read. Only the `checkoutMaintenance` switch is used here. |
 | rethrowOrLog() | server | [rethrowOrLog.ts](<../../../server/monitoring/rethrowOrLog.ts>) | A plain function. A failed read renders "We couldn't load checkout" with a retry link, and the hold stays. |
-| CheckoutPage | client | [CheckoutPage.tsx](<../../../components/CheckoutPage/CheckoutPage.tsx>) | The page's one client island. It holds the step reducer, the summary toggle and focus. It takes `view`, `maintenance`, `focusTitle` and three server actions as props. It replaces the checkout's history entry with the order page on `already_confirmed` or a paid payment, and pushes to the new checkout on `held`. |
+| CheckoutPage | client | [CheckoutPage.tsx](<../../../components/CheckoutPage/CheckoutPage.tsx>) | The page's one client island. It holds the step reducer, the summary toggle and focus. It takes `view`, `maintenance`, `focusTitle` and three server actions as props. It replaces the checkout's history entry with the order page on `already_confirmed` or a paid payment, and pushes to the new checkout when `reserve` answers `held`. |
 | Header variant="checkout" | server | [Header.tsx](<../../../components/Header/Header.tsx>) | No `'use client'` of its own, but it ships as client code because the island imports it. It takes the timer as a `holdTimer` slot, hidden only on the `sold_out` step. |
 | CheckoutHoldTimer | client | [CheckoutHoldTimer.tsx](<../../../components/CheckoutPage/CheckoutHoldTimer.tsx>) | Has its own one-second tick (`useHoldCountdown`), so only the timer re-renders. It starts from `serverNow`, then keeps an offset from the browser clock. It calls `onEnd` once, which dispatches `timer_ended`. |
 | HoldTimer | server | [HoldTimer.tsx](<../../../components/HoldTimer/HoldTimer.tsx>) | The display inside the timer island. It ships as client code. |
@@ -110,7 +110,7 @@ flowchart TD
 | FakePaymentForm | client | [FakePaymentForm.tsx](<../../../components/FakePaymentForm/FakePaymentForm.tsx>) | A demo card form with its own reducer (`flowReducer`). It calls `confirm` with the payment id, the client secret and a plan (card, wallet or 3-D Secure). It is the only place a payment is confirmed. |
 | Expired, sold out, too many tries panels | server | [CheckoutPage.tsx](<../../../components/CheckoutPage/CheckoutPage.tsx>) | Expired offers "Hold my spaces again" (calls `reserve`) or a link back to the experience. Sold out lists alternative dates as links. |
 | startPayment | action | [checkout.ts](<../../../server/actions/checkout.ts>) | Turns the hold into an order plus an attempt, and a payment with a client secret. It reads the maintenance switch uncached first. See the payment path below. |
-| confirmFakePayment | action | [fakePayment.ts](<../../../server/actions/fakePayment.ts>) | The `confirm` action. It retrieves the payment, compares the client secret in constant time, then calls `deliverFakeConfirmation()`. An unknown payment or a wrong secret answers `refused`; anything else throws. |
+| confirmFakePayment | action | [fakePayment.ts](<../../../server/actions/fakePayment.ts>) | The `confirm` action. It retrieves the payment, compares the client secret in constant time, then calls `deliverFakeConfirmation()`. An unknown payment, a wrong secret, or a payment that cannot take another try answers `refused`; anything else throws. |
 | reholdSpaces | action | [rehold.ts](<../../../server/actions/rehold.ts>) | The `reserve` action. Same device, lapsed hold only. It releases the old hold and reserves the same spaces again, returns `held`, and the page routes to `/checkout/<newId>?rehold=1`. It calls `claimLapsedHold()`, `reserveSpaces()` and `consumeRateLimit('reserve')`. There is no bot check here (ADR 0007), but the reserve try limit still counts. |
 
 ## Other addresses in the group
@@ -171,8 +171,8 @@ flowchart TD
 
   P1 --> P2
   P2 --> P3
-  P3 -.-> P4
   P3 -.-> P5
+  P5 -.-> P4
   P5 -.-> P6
   P7 -.-> P6
   P6 --> P8
@@ -186,12 +186,12 @@ flowchart TD
 | reserveSpaces() | server | [holds.ts](<../../../server/db/holds.ts>) | The hold. It is made earlier by the `reserveSpaces` action on the experience page, writes `holds` and `holdItems` for the device, and takes the seats. Its id is the address of this page. |
 | startPayment | action | [checkout.ts](<../../../server/actions/checkout.ts>) | The hold becomes an order plus an attempt, and a payment with a client secret. |
 | confirmFakePayment | action | [fakePayment.ts](<../../../server/actions/fakePayment.ts>) | The guest's card step reaches the fake gateway. |
-| getFakePayments().confirm() | server | [gateway.ts](<../../../server/ports/payments/gateway.ts>), [fake.ts](<../../../server/ports/payments/fake.ts>) | A plain function. It records the outcome and returns the event it emitted (`payment.succeeded`, a decline, or a 3-D Secure step). A retry of a success recalls the stored event through `lastEventFor()`. The fake payments live in the database, so any instance finds them. |
+| getFakePayments().confirm() | server | [gateway.ts](<../../../server/ports/payments/gateway.ts>), [fake.ts](<../../../server/ports/payments/fake.ts>) | A plain function. It records the outcome and returns the event it emitted (`payment.succeeded`, a decline, or a 3-D Secure step). On a retry of a success, `deliverFakeConfirmation()` skips it and recalls the stored event through `lastEventFor()`. The fake payments live in the database, so any instance finds them. |
 | deliverFakeConfirmation() | server | [fakePaymentDelivery.ts](<../../../server/fakePaymentDelivery.ts>) | A plain function. It signs the event with `signWebhook()` and builds a `Request` to `http://localhost/api/webhooks/payments` that is never sent over the network. The request goes straight to `takePaymentWebhook()`, and then the queued job is drained. |
 | takePaymentWebhook() | server | [paymentWebhook.ts](<../../../server/paymentWebhook.ts>) | The same intake the real route uses: a size cap, `verifyWebhook()` on the raw body, rate limits (`payment_webhook_failed` by address, `payment_webhook` overall), then `recordProviderEvent()`, which stores the event once with its job `process-provider-event`. |
 | POST /api/webhooks/payments | server | [route.ts](<../../api/webhooks/payments/route.ts>) | The real door, one line: `paymentWebhookResponse(request)`. The fake path does not call it. A real provider would. |
 | drainJobs() then handleProviderEvent() | server | [drain.ts](<../../../server/jobs/drain.ts>), [providerEvents.ts](<../../../server/jobs/providerEvents.ts>) | A plain function. It runs the queued job at once, inside `after()`, and the reply waits up to `fakeDrainWaitMs` for it. `prepareProviderEvent()` looks up Ramble ids first if the event carried none. |
-| confirmOrder() | server | [confirmOrder.ts](<../../../server/db/confirmOrder.ts>) | A plain function. It runs inside the job's transaction, under the session, hold and order locks. It decides with `confirmDecision()`: confirm the booking, report `already_confirmed`, or take the refund path (seats sold after a lapse). On confirm it calls `revalidateTagsForChanges()` for the session's spaces. |
+| confirmOrder() | server | [confirmOrder.ts](<../../../server/db/confirmOrder.ts>) | A plain function. It runs inside the job's transaction, under the session, hold and order locks. It decides with `confirmDecision()`: confirm the booking, report `already_confirmed`, or take the refund path. That path is built only for a cancelled session; the other reasons (amount, currency, seats sold after a lapse) answer `unavailable` and the event retries (`TODO(U-109)` in [refundPath.ts](<../../../server/db/refundPath.ts>)). On confirm it calls `revalidateTagsForChanges()` for the session's spaces. |
 | router.replace(orderConfirmationPath(reference, token)) | client | [CheckoutPage.tsx](<../../../components/CheckoutPage/CheckoutPage.tsx>), [routes.ts](<../../../lib/routes.ts>) | `onPaid` runs when `FakePaymentForm` gets `succeeded`. The token travels as `?t=`. |
 | OrderConfirmationPage | server | [page.tsx](<../(site)/orders/[reference]/page.tsx>) | Picks the token from the cookie or `?t=` (`src/proxy.ts` moves it into a cookie and redirects without it), calls `readOrderPage(reference, token)`, and calls `notFound()` on any refusal. It passes `getOrderStatus` to `OrderConfirmation` as the poller for an order not yet confirmed. |
 
@@ -204,9 +204,9 @@ flowchart TD
 ## Key user path through the actions
 
 1. The guest lands from the experience page's `reserveSpaces`, with the hold id in the address.
-2. Tap Continue: `startPayment`. An answer of `requires_payment` moves the step to `payment`; `already_confirmed` replaces the checkout with the order page; `held` goes to a fresh checkout.
+2. Tap Continue: `startPayment`. An answer of `requires_payment` moves the step to `payment`; `already_confirmed` replaces the checkout with the order page. `hold_expired` shows the expired panel, `sold_out` the other dates, and `too_many_tries` its panel; `invalid` and `maintenance` keep the form.
 3. Tap Pay: `confirmFakePayment`. `succeeded` calls `onPaid`, and the router replaces the checkout with the order page.
-4. The timer ends: the step becomes `expired`, and `reholdSpaces` offers the same spaces again.
+4. The timer ends while the form is showing: the step becomes `expired`, and "Hold my spaces again" calls `reholdSpaces`. A `held` answer goes to a fresh checkout. A guest who is already paying keeps the payment form.
 
 ## Cache invalidation
 
@@ -214,7 +214,8 @@ flowchart TD
 | --- | --- | --- |
 | Site settings saved at `/ops/settings` (`updateSettings`) | Tag `settings`, through `updateTagsForChanges()` after a save that changed a setting | The next request. This is the only cached read on this page. |
 | A payment is confirmed | `revalidateTagsForChanges()` from `confirmOrder()` in the job, for the session's `spaces` change, which clears the `session:<id>` tag | Stale while revalidating (`revalidateTag(tag, 'max')`), so one response after the call may still show the old space count on the experience page. |
-| A hold is released, or a lapsed hold is held again | `updateTagsForChanges()` from the action in `holds.ts`, for the session's `spaces` change | The next request, so the experience page rebuilds its space counts. |
+| A hold is made or released by a guest, or a lapsed hold is held again | `updateTagsForChanges()` in [holds.ts](<../../../server/db/holds.ts>), which the actions call, for the session's `spaces` change | The next request, so the experience page rebuilds its space counts. |
+| The pulse releases lapsed holds | `revalidateTagsForChanges()` from `releaseLapsedHolds()`, for each session's `spaces` change | Stale while revalidating. |
 
 The hold view is never cached.
 

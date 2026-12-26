@@ -2,17 +2,17 @@
 
 `/ops`, `/ops/mailbox`, `/ops/mailbox/[id]`, `/ops/dev`, `/ops/hosts`, `/ops/hosts/new`, `/ops/hosts/[id]`, `/ops/experiences`, `/ops/experiences/new`, `/ops/experiences/[id]`, `/ops/experiences/[id]/availability`, `/ops/editorial`, `/ops/editorial/new`, `/ops/editorial/[id]`, `/ops/editorial/home`, `/ops/editorial/home/[position]`, `/ops/editorial/collections`, `/ops/editorial/collections/new`, `/ops/editorial/collections/[id]`, `/ops/editorial/pages`, `/ops/editorial/pages/[kind]/[id]`, `/ops/editorial/guides`, `/ops/editorial/guides/[id]`, `/ops/editorial/legal`, `/ops/editorial/legal/[doc]`, `/ops/editorial/legal/[doc]/[id]`, `/ops/editorial/taxonomy`, `/ops/editorial/taxonomy/[kind]/new`, `/ops/editorial/taxonomy/[kind]/[id]`, `/ops/review`, `/ops/review/[id]`, `/ops/reviews`, `/ops/sessions`, `/ops/sessions/[sessionId]`, `/ops/bookings`, `/ops/bookings/[id]`, `/ops/staff`, `/ops/support`, `/ops/requests`, `/ops/audit`, `/ops/settings`, and any other address under `/ops`
 
-Read from main at 2db68ea (2026-11-15). A PR that changes this tree (a component, a Suspense or client boundary, a cache tag, an action) updates this file in the same PR.
+Read from main at cd8c855 (2026-12-26). A PR that changes this tree (a component, a Suspense or client boundary, a cache tag, an action) updates this file in the same PR.
 
 ## Legend
 
 server = rendered on the server per request; cached = `'use cache'` read; streamed = inside a Suspense boundary; client = `'use client'` island; action = server action.
 
-Ops pages read the signed-in caller, so none is cached or prerendered, and no node below is a cached read. They render per request. Only the nav in the shared layout streams; nothing else uses Suspense. Forms post straight to server actions, and the result comes back as a `?notice=` code on a redirect, so the pages need no client state. A dotted edge is a data read or an action call. Server nodes marked DB read are Postgres reads in `src/server/db`, and pure lib nodes are plain functions in `src/lib`.
+Ops pages read the signed-in caller, so none is cached or prerendered, and no node below is a cached read. They render per request. The nav in the shared layout streams, and the editorial routes have `loading.tsx` files, which put their pages inside Suspense; nothing else uses it. Forms post straight to server actions, and the result comes back as a `?notice=` code on a redirect, so the pages need no client state. A dotted edge is a data read or an action call. Server nodes marked DB read are Postgres reads in `src/server/db`, and pure lib nodes are plain functions in `src/lib`.
 
 ## Render tree
 
-Every page is a server component that starts with `await Promise.all([searchParams, readOpsCaller()])`, then the role gate, then its reads. The gate is shown only where it differs. Each diagram has one `Button` node standing for every submit button on the page.
+Every page is a server component. Apart from the catch-all, each awaits `readOpsCaller()` first, together with its search params, route params and cookies where it uses them, then runs the role gate, then its reads. The gate is shown only where it differs. Each diagram has one `Button` node standing for every submit button on the page.
 
 ### Shared layout
 
@@ -57,7 +57,7 @@ flowchart TD
 | readOpsCaller | server (DB read) | [src/server/opsCaller.ts](../../server/opsCaller.ts) | Wraps `getCaller()`. A failure is logged and becomes the anonymous caller, never a role. |
 | holdsOpsRole and opsNavLinks | server (pure lib) | [src/lib/opsNav.ts](../../lib/opsNav.ts) | Roles must include `ops`; `admin` is not enough. Twenty links: Dashboard, Mailbox, Hosts, Experiences, Editorial, Home page, Collections, Page copy, Guide entries, Legal documents, Categories and neighborhoods, Support, Private requests, Review queue, Guest reviews, Staff, Sessions, Audit log, Bookings, Settings. The test console is not listed. |
 | OpsNav | server | [src/components/OpsShell/OpsShell.tsx](../../components/OpsShell/OpsShell.tsx) | A `nav` of plain links. |
-| Route page | server |  | Every ops page below. The layout does not wrap it in Suspense, and no page does either. |
+| Route page | server |  | Every ops page below. The layout does not wrap it in Suspense. Only the editorial routes have a `loading.tsx` boundary around the page. |
 | RenderPerRequest | server | [src/app/renderPerRequest.tsx](../renderPerRequest.tsx) | Sits beside the shell, awaits `connection()`, renders nothing. Pins the whole tree to per-request rendering so every script carries the CSP nonce. |
 | GroupError | client | [src/app/(ops)/error.tsx](error.tsx) | The route group's error boundary, with a retry. |
 | ErrorNotice | client | [src/components/ErrorNotice.tsx](../../components/ErrorNotice.tsx) | Message and retry button. It has no directive of its own, but it is client code because the boundary imports it. |
@@ -81,7 +81,7 @@ Named once here. The page trees below list only what is particular to them.
 ### The role gate
 
 1. Page: `readOpsCaller()` then `holdsOpsRole(roles)`. Only the `ops` role passes; `admin` does not. A failure returns `OpsAccessDenied` with a Sign in link, status 200.
-2. Read: every `src/server/db` function used here calls `requireOpsUserId` or `requireRole(Role.Ops)` again and throws `ForbiddenError`. The page check is a courtesy; this one is the gate.
+2. Read: the `src/server/db` functions that serve ops data check the role again and throw `ForbiddenError`. Most require `ops` (`requireOpsUserId` or `requireRole(Role.Ops)`). The editorial, settings, legal and taxonomy functions use `requireStaff`, which also admits `admin` (their settings, legal and taxonomy writes then require `ops`), and `readInvitableOrderRows` admits both. `readRecentJobs`, `listCancellationTiers` and the cookie read `readTestClock` check nothing. The page check is a courtesy; the one in the data layer is the gate.
 3. Action: `opsCallerOrLeave(path)` runs first. A non-ops caller is redirected to the list page, where they see the refusal. The proxy does not gate `/ops`; it only writes the CSP.
 4. Exceptions: the mailbox also admits a holder of the shared-secret cookie off production. The test console admits `ops` or `admin`, and shuts on a production deployment.
 
@@ -90,7 +90,7 @@ Named once here. The page trees below list only what is particular to them.
 - Writes: each change writes its audit row with `writeAudit(tx)` in the same transaction, so the row exists exactly when the change does. A change that differs by nothing writes neither.
 - Reads: sensitive reads are recorded with `recordAudit` before they return. These are the ops home, hosts (list, one, new form), sessions (list, one), bookings (list, one), staff, support, private requests, audit view, and mailbox (list, message, unlock).
 - Settings saves are writes: `updateSettings` writes one `settings.changed` row, with the old and new numbers and the new value of a switch, and only flags a changed banner. A save of the stored values writes none. Reading the settings page writes none. The form carries the version (the row's update stamp to the microsecond) it was opened at, so a save from a page opened before another save changes nothing.
-- Not recorded: the landing's counts and its latest audit rows (the visit is), experiences, review, guest reviews (list), availability, host suspension state, and the whole test console, including the demo data reset.
+- Not recorded: the landing's counts and its latest audit rows (the visit is), experiences, review, guest reviews (list), availability, editorial pages, host suspension state, and the whole test console, including the demo data reset.
 
 ### Tools
 
@@ -182,7 +182,7 @@ flowchart TD
 | OpsDevPage | server | [src/app/(ops)/ops/dev/page.tsx](ops/dev/page.tsx) | Gate is wider: `ops` or `admin`. Then a second check: not a production deployment. |
 | readRecentJobs | server (DB read) | [src/server/db/opsJobs.ts](../../server/db/opsJobs.ts) | Not audited. |
 | readInvitableOrderRows | server (DB read) | [src/server/db/reviews.ts](../../server/db/reviews.ts) | The newest 25 confirmed bookings whose session has ended inside the review window, with no review and nothing refunded, read as the caller (ops or admin). Not audited. |
-| readTestClock | server (DB read) | [src/server/testClock.ts](../../server/testClock.ts) | The tester's test time, from a cookie. |
+| readTestClock | server (cookie read) | [src/server/testClock.ts](../../server/testClock.ts) | The tester's test time, from a cookie. |
 | ActionNotice | server | [src/components/ActionNotice/ActionNotice.tsx](../../components/ActionNotice/ActionNotice.tsx) | Shows the `?notice=` code from the last redirect, as an Alert. |
 | OpsDevConsole | server | [src/components/OpsDev/OpsDevConsole.tsx](../../components/OpsDev/OpsDevConsole.tsx) | Recent jobs table with a run button each (named for its job and due time, so two of one kind can be told apart), drain, pulse, a review-invite form (a booking to choose and a send button, or a line saying none can be invited; its words are in [src/lib/copy/opsDev.ts](../../lib/copy/opsDev.ts)), clock controls and a reset form that needs a typed confirmation. |
 | DataTable | server | [src/components/DataTable/DataTable.tsx](../../components/DataTable/DataTable.tsx) | Sort links and a Next link; the cursor is in the address. |
@@ -532,7 +532,7 @@ flowchart TD
 | Button | client | [src/components/Button/Button.tsx](../../components/Button/Button.tsx) | Every submit button. The file is `'use client'`, but the forms post to the action without it. |
 | cancelOpsSessionAction | action | [src/server/actions/opsSessions.ts](../../server/actions/opsSessions.ts) | `cancelSessionAsOps`: refuses when the session ended, a booking cannot be refunded in full, or the impact changed since the page was read. Then `cancelSession`: releases holds, cancels and refunds every booking, queues the guest emails. |
 | changeOpsAllocationAction | action | [src/server/actions/opsSessions.ts](../../server/actions/opsSessions.ts) | `updateSessionAllocation`: never below sold plus held; audit row; clears `session:<id>`. |
-| pauseOpsExperienceAction | action | [src/server/actions/opsSessions.ts](../../server/actions/opsSessions.ts) | `pauseExperienceAndCancel`: pause first (one transaction), then one `cancelSession` per future session. A failure part-way reports how far it got; repeating the action finishes the rest. |
+| pauseOpsExperienceAction | action | [src/server/actions/opsSessions.ts](../../server/actions/opsSessions.ts) | `pauseExperienceAndCancel`: pause first (one transaction), then one `cancelSession` per future session that guests have a claim on. A failure part-way reports how far it got; repeating the action finishes the rest. |
 | OpsBookingsPage | server | [src/app/(ops)/ops/bookings/page.tsx](ops/bookings/page.tsx) | Gate, then a search by reference or guest email, with a refund-failed filter. |
 | readOpsBookings | server (DB read) | [src/server/db/opsBookings.ts](../../server/db/opsBookings.ts) | Called with search, filter and cursor. Audited: `bookings list`. |
 | parseBookingSearch and searchSummary | server (pure lib) | [src/lib/opsBookings.ts](../../lib/opsBookings.ts) | Parse the search box and describe it back to the user. |
@@ -721,6 +721,7 @@ flowchart TD
     btn3["Button<br/>client submit buttons"]:::client
     sea["saveEntryAction"]:::action
     ed -.-> lhe
+    ed --> an4
     ed --> ent
     ent --> dt3
     ne --> an4
@@ -741,7 +742,7 @@ flowchart TD
 | Component | Kind | File | Notes |
 | --- | --- | --- | --- |
 | EditorialPage | server | [src/app/(ops)/ops/editorial/page.tsx](ops/editorial/page.tsx) | Gate, then every help article, drafts included. A failed read is logged and shows the table's retry, not the group error. |
-| EditorialLoading | server | [src/app/(ops)/ops/editorial/loading.tsx](ops/editorial/loading.tsx) | The loading state for the three pages. |
+| EditorialLoading | server | [src/app/(ops)/ops/editorial/loading.tsx](ops/editorial/loading.tsx) | The Suspense fallback (`loading.tsx`) for the three help article pages. |
 | listHelpArticlesForEditing | server (DB read) | [src/server/db/editorial.ts](../../server/db/editorial.ts) | Staff only, up to 200 rows. Not audited. |
 | EntriesList | server | [src/components/EditorialAdmin/EntriesList.tsx](../../components/EditorialAdmin/EntriesList.tsx) | A new-article link and a table with an empty state. |
 | NewEntryPage | server | [src/app/(ops)/ops/editorial/new/page.tsx](ops/editorial/new/page.tsx) | Gate, then an empty form. |
@@ -749,13 +750,13 @@ flowchart TD
 | getHelpArticleForEditing | server (DB read) | [src/server/db/editorial.ts](../../server/db/editorial.ts) | Staff only. Not audited. |
 | ActionNotice | server | [src/components/ActionNotice/ActionNotice.tsx](../../components/ActionNotice/ActionNotice.tsx) | Shows the `?notice=` code from the last redirect. |
 | EntryForm | server | [src/components/EditorialAdmin/EntryForm.tsx](../../components/EditorialAdmin/EntryForm.tsx) | Title, address, summary, body. Save and publish, or save and unpublish, are two submit buttons on one form. |
-| RichTextEditor | client | [src/components/RichTextEditor/RichTextEditor.tsx](../../components/RichTextEditor/RichTextEditor.tsx) | Tiptap on the format in `src/lib/richText`. Writes the sanitized document into a hidden field. Imported only here, so no guest page loads Tiptap. |
+| RichTextEditor | client | [src/components/RichTextEditor/RichTextEditor.tsx](../../components/RichTextEditor/RichTextEditor.tsx) | Tiptap on the format in `src/lib/richText`. Writes the sanitized document into a hidden field. Imported only by the ops editorial forms, so no guest page loads Tiptap. |
 | Button | client | [src/components/Button/Button.tsx](../../components/Button/Button.tsx) | Every submit button. |
 | saveEntryAction | action | [src/server/actions/editorial.ts](../../server/actions/editorial.ts) | `saveHelpArticle`: one audit row in the same transaction (created, saved, published or unpublished; ids only), then `updateTag` for what guests could see before and after. A save keeps the stored status and position (a stale tab cannot unpublish), and a missing article returns to the list with a notice. |
 
 ### Home page modules and collections
 
-Staff arrange the home page and write Ramble Picks. Home modules are the six kinds the guest home page reads; the list reorders them and switches them on and off, and each module's editor shows only the settings its kind reads (heading, text, Pick). The gift guide module is listed and can be moved, but it has no switch and no editor here. A Pick is a title, address, summary and introduction, saved as a draft, published, or taken down, with an ordered list of experiences (add, remove, move). A Pick with no experiences cannot be published, and the last experience of a published Pick cannot be removed. Every button posts to a server action that reads the stored rows, applies the click with a plain `src/lib` function, and saves the whole list; the result comes back as a `?notice=` code. The introduction and text editors are the only client islands, and they load only on the two editor pages.
+Staff arrange the home page and write Ramble Picks. Home modules are the six kinds the guest home page reads; the list reorders them and switches them on and off, and each module's editor shows only the settings its kind reads (heading, text, Pick). The gift guide module is listed and can be moved, but it has no switch and no editor here. A Pick is a title, address, summary and introduction, saved as a draft, published, or taken down, with an ordered list of experiences (add, remove, move). A Pick with no experiences cannot be published, and the last experience of a published Pick cannot be removed. Every button posts to a server action that reads the stored rows, applies the click with a plain `src/lib` function, and saves the whole list; the result comes back as a `?notice=` code. Apart from the submit buttons, the introduction and text editors are the only client islands, and they load only on the module editor and the new and edit Pick pages.
 
 ```mermaid
 flowchart TD
@@ -886,6 +887,11 @@ flowchart TD
     le -.-> llv
     tp -.-> lt
     tr -.-> lt
+    pp --> an6
+    gp --> an6
+    lp --> an6
+    tn --> an6
+    tr --> an6
     pf --> an6
     gf --> an6
     lv --> an6
@@ -894,8 +900,8 @@ flowchart TD
     le --> lpcf
     tp --> an6
     pf --> rte3
-    lv --> rte3
-    le --> rte3
+    lv --> ldf
+    ldf --> rte3
     pf --> btn5
     gf --> btn5
     lv --> btn5
@@ -920,6 +926,7 @@ flowchart TD
 
 | Component | Kind | File | Notes |
 | --- | --- | --- | --- |
+| PageCopyLoading, GuideEntriesLoading, LegalDocumentsLoading, TaxonomyLoading | server | [pages](ops/editorial/pages/loading.tsx), [guides](ops/editorial/guides/loading.tsx), [legal](ops/editorial/legal/loading.tsx), [taxonomy](ops/editorial/taxonomy/loading.tsx) `loading.tsx` | The Suspense fallback for each of these four areas and the pages under it. |
 | PageCopyPage | server | [src/app/(ops)/ops/editorial/pages/page.tsx](ops/editorial/pages/page.tsx) | Gate, then both term lists and the copy there is. A table per kind, each name opening its copy. A failed read is logged and shows the tables' retry. |
 | EditPageCopyPage | server | [src/app/(ops)/ops/editorial/pages/[kind]/[id]/page.tsx](ops/editorial/pages/%5Bkind%5D/%5Bid%5D/page.tsx) | Gate, then the term and its copy, or none yet. A bad kind, a bad id and an id that is no term of that kind are a 404. |
 | listPageCopyForEditing | server (DB read) | [src/server/db/editorial.ts](../../server/db/editorial.ts) | Staff only; the copy that exists for both kinds, up to 200 each. Not audited. |
@@ -948,10 +955,10 @@ flowchart TD
 
 ## Arrival order
 
-Nothing on an ops page is cached, and the only Suspense boundary is the nav in the layout, so there is no staged arrival. The order below is the same for every page.
+Nothing on an ops page is cached. The order below is for every page outside `/ops/editorial`. Editorial pages also have a `loading.tsx` boundary, so the shell can arrive with a Loading line before the page body.
 
 1. The server renders `OpsLayout`, `SiteShell`, the route page and `RenderPerRequest` for the request. The page awaits `readOpsCaller()`, runs the gate, then awaits its reads. The shell and the page body ship together in one response.
-2. `OpsAreaNav` is the one streamed part. Its fallback is `null`, so the nav links appear after the caller read finishes, and only for a holder of `ops`.
+2. `OpsAreaNav` is the one streamed part outside the editorial routes. Its fallback is `null`, so the nav links appear after the caller read finishes, and only for a holder of `ops`.
 3. The client hydrates the submit buttons and the group error boundary. Forms work without script, because they post to the server action directly.
 
 ## Key user paths
@@ -983,7 +990,7 @@ Ops pages hold no cache of their own. Their changes reach the guest side through
 
 | Change | What clears | When the guest sees it |
 | --- | --- | --- |
-| Edit an experience (`updateExperienceAction`) | The listing, for the old and the new place, only if guest-visible: `experience:id`, `guide-entry:id`, `catalog`, `neighborhood:slug`, `category:slug` | At once, through `updateTag` |
+| Edit an experience or a guide entry's links (`updateExperienceAction`, `saveGuideLinksAction`) | The listing, for the old and the new place, only if guest-visible: `experience:id`, `guide-entry:id`, `catalog`, `neighborhood:slug`, `category:slug` | At once, through `updateTag` |
 | Approve, pause, unpause (`approveExperienceAction`, `pauseExperienceAction`, `unpauseExperienceAction`) | The listing tags, as above | At once, through `updateTag` |
 | Suspend or unsuspend a host (`suspendHostAction`, `unsuspendHostAction`) | The listing tags for each of the host's experiences | At once, through `updateTag` |
 | Add a photo (`addExperiencePhotoAction`) | `experience:id`, only if guest-visible | At once, through `updateTag` |
@@ -999,18 +1006,24 @@ Ops pages hold no cache of their own. Their changes reach the guest side through
 | Accept the agreement, invites (`acceptHostAgreementAction`, `resendHostInviteAction`, `createHostAction`) | Nothing | Not applicable |
 | Refund, retry, resend, void links (`refundBookingAction`, `retryRefundAction`, `resendConfirmationAction`, `voidLinksAction`) | Nothing | Not applicable |
 | Save settings (`updateSettingsAction`) | The `settings` tag, only when a setting changed: the banner and switches `getGuestSettings` serves | At once, through `updateTag` |
-| Staff, support, audit, mailbox, test console (all of their actions) | Nothing | Not applicable; the demo reset clears no tag either |
+| Save, publish or unpublish page copy (`savePageCopyAction`) | `category:slug` or `neighborhood:slug`, only when guests could see the copy before or after | At once, through `updateTag` |
+| Move, switch or edit a home module (`homeModuleOpAction`, `saveHomeModuleAction`) | `home`, after a save | At once, through `updateTag` |
+| Save a Pick or change its experiences (`saveCollectionAction`, `collectionItemsAction`) | `pick:slug` and `home`, only when guests could see the Pick before or after | At once, through `updateTag` |
+| Publish a legal document (`saveLegalDraftAction`; starting or saving a draft clears nothing) | `legal:doc` | At once, through `updateTag` |
+| Add, rename, move, retire or bring back a category or neighborhood (`addTaxonomyAction`, `renameTaxonomyAction`, `taxonomyClickAction`) | `taxonomy`, only if something was saved | At once, through `updateTag` |
+| Run the pulse from the test console (`runOpsPulseAction`) | `session:id` where lapsed holds were released, `experience:id` where sessions were generated | After one stale response, through `revalidateTag` with `max` |
+| Staff, support, audit, mailbox, and the other test console actions | Nothing | Not applicable; the demo reset clears no tag either |
 
 ## Worth knowing
 
 - Session and booking cancels clear caches more weakly than edits. Edits, pauses, approvals and seat changes use `updateTag`. Both cancels use `revalidateTag(..., 'max')`, so one guest response afterwards can still show the cancelled session as bookable. The `cancelSession` comment says it runs in a Server Action only, which would allow the stronger call.
 - A non-ops visitor gets a 200 sign-in page, and an unknown address is a 200 too. `OpsAccessDenied` is returned, not thrown. The catch-all calls `notFound()` after `connection()`, and the comment in [renderPerRequest.tsx](../renderPerRequest.tsx) admits the status stays 200 and the page appears only once script runs.
 - Reading the audit log writes to it. Opening `/ops/audit`, a blank new-host form, or the ops home each add a row. Experience, review, guest reviews and availability reads, and the entire test console including the demo data reset, write none.
-- The test console is not in the nav. `opsNavLinks` lists sixteen entries and no `/ops/dev`. It is the only page open to `admin`, and the only place a guard on the environment (`VERCEL_ENV`) decides what an action does.
+- The test console is not in the nav. `opsNavLinks` lists twenty entries and no `/ops/dev`. It is the only page open to `admin`, and a production deployment (`VERCEL_ENV`) shuts its actions. The mailbox's shared-secret unlock is the other place the environment decides what an ops action does.
 - The mailbox has no ops check of its own. Its page skips `holdsOpsRole`; `loadMailbox` decides, and `unlockDevMailbox` is the one ops action that does not call `opsCallerOrLeave`.
 - Forms work without script, yet every submit button hydrates. `Button` is a `'use client'` file, so each form's button is a client component. The pages and views around it are server components, and `ButtonLink` deliberately is not.
 - The layout has its own root. [layout.tsx](layout.tsx) renders `html` and `body`. Nothing is shared with the guest layout, and `RenderPerRequest` sits beside the shell so no shell is prerendered.
 
-Read from main at 2db68ea. Role names and gate helpers: [src/server/auth/caller.ts](../../server/auth/caller.ts), [src/server/opsAccess.ts](../../server/opsAccess.ts), [src/lib/opsNav.ts](../../lib/opsNav.ts). Audit helpers: [src/server/db/audit.ts](../../server/db/audit.ts). Cache tags: [src/lib/cacheTags.ts](../../lib/cacheTags.ts), [src/server/cache/invalidate.ts](../../server/cache/invalidate.ts).
+Read from main at cd8c855. Role names and gate helpers: [src/server/auth/caller.ts](../../server/auth/caller.ts), [src/server/opsAccess.ts](../../server/opsAccess.ts), [src/lib/opsNav.ts](../../lib/opsNav.ts). Audit helpers: [src/server/db/audit.ts](../../server/db/audit.ts). Cache tags: [src/lib/cacheTags.ts](../../lib/cacheTags.ts), [src/server/cache/invalidate.ts](../../server/cache/invalidate.ts).
 
 Rendered view: https://defaultdave.github.io/ramble-pm/maps/ops.html

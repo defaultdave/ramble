@@ -39,7 +39,6 @@ const settled = (message: MessageRecord): SendEmailResult => ({
   deduplicated: true,
 });
 
-// TODO(U-004a): first caller, the sign-in link.
 /**
  * The only way the app sends email. Renders the template, applies EMAIL_MODE, skips suppressed
  * addresses, logs the message, and hands it to one adapter. The same idempotency key sends once:

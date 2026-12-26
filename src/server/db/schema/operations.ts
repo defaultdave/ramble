@@ -129,7 +129,7 @@ export const auditLog = pgTable(
       .notNull()
       .default(sql`clock_timestamp()`),
     actorKind: auditActorKindEnum().notNull(),
-    // TODO(U-004a): foreign key to the users table once an auth unit builds it.
+    // TODO(U-004a): foreign key to `authUsers`.
     actorId: uuid(),
     action: text().notNull(),
     subjectKind: text().notNull(),

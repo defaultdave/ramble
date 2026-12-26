@@ -61,7 +61,7 @@ export function parseCursor(
   return parseSingle(raw, CursorSchema);
 }
 
-/** TODO(U-073): first caller. The one search term the address names; absent, repeated, or over the limit is empty. */
+/** The one search term the address names; absent, repeated, or over the limit is empty. */
 export function parseSearchTerm(
   raw: string | readonly string[] | undefined,
 ): string {

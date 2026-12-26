@@ -81,7 +81,7 @@ export const ledgerEntries = pgTable(
     disputeId: uuid(),
     providerObjectId: text(),
     simulated: boolean().notNull(),
-    // TODO(U-004a): foreign key to the staff users table once an auth unit builds it.
+    // TODO(U-004a): foreign key to `authUsers`.
     createdBy: uuid(),
     memo: text(),
   },

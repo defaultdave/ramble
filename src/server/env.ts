@@ -83,6 +83,8 @@ const schema = z
     PULSE_SECRET: optional(sharedSecret),
     // Lets the pulse take a manual time (`asOf`) so the demo can show tomorrow's jobs. Off unless set to "on".
     DEMO_CLOCK: optional(z.enum(['on', 'off'])).default('off'),
+    // Lets search engines index the site; a preview deployment stays out whatever this says. Off unless set to "on".
+    SITE_INDEXING: optional(z.enum(['on', 'off'])).default('off'),
     // Better Stack heartbeat the pulse pings after a clean run. The URL carries a token, so it is never logged.
     BETTERSTACK_HEARTBEAT_URL: optional(httpsUrl),
   })

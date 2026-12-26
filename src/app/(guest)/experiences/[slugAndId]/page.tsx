@@ -12,6 +12,7 @@ import {
   notFoundTitle,
 } from '@/lib/pages/experience';
 import { experiencePath, parseExperienceAddress } from '@/lib/routes';
+import { experienceCanonicalPath, pageMetadata } from '@/lib/seo';
 import { getExperiencePage } from '@/server/experiencePage';
 import { rethrowOrLog } from '@/server/monitoring/rethrowOrLog';
 import { getCachedGuestSettings } from '@/server/siteSettings';
@@ -28,10 +29,15 @@ export async function generateMetadata({
   const address = parseExperienceAddress((await params).slugAndId);
   if (!address) return { title: notFoundTitle };
   try {
-    const { title, description } = experienceHead(
-      await getExperiencePage(address.id),
+    // The settings are read here too: when the page cannot read them it shows its error view, which names no canonical address.
+    const [data] = await Promise.all([
+      getExperiencePage(address.id),
+      getCachedGuestSettings(),
+    ]);
+    return pageMetadata(
+      experienceHead(data),
+      experienceCanonicalPath(data?.experience ?? null),
     );
-    return description === null ? { title } : { title, description };
   } catch (error) {
     rethrowOrLog('The experience head could not be read', error);
     // The page reads the same entry and shows the error state; the head only falls back to the plain title.

@@ -13,6 +13,7 @@ import {
   type CollectionPageKind,
 } from '@/lib/pages/picks';
 import { browsePath } from '@/lib/routes';
+import { pageMetadata } from '@/lib/seo';
 import { getCollectionPage } from '@/server/collections';
 import { rethrowOrLog } from '@/server/monitoring/rethrowOrLog';
 
@@ -25,8 +26,10 @@ export async function collectionMetadata({
   try {
     const data = await getCollectionPage(kind, slug);
     if (!data) return { title: collectionFallbackTitle(kind) };
-    const { title, description } = collectionHead(data.collection);
-    return description === null ? { title } : { title, description };
+    return pageMetadata(
+      collectionHead(data.collection),
+      collectionPath(kind, data.collection.slug),
+    );
   } catch (error) {
     rethrowOrLog('The collection page head could not be read', error);
     // The page reads the same entry and shows the error state, which keeps this plain title as its h1.

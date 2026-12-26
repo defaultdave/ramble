@@ -58,6 +58,11 @@ import {
   type HomeGiftGuide,
   type HomePick,
 } from '@/lib/pages/home';
+import {
+  SitemapCollectionSchema,
+  sitemapUrlLimit,
+  type SitemapCollection,
+} from '@/lib/seo';
 import { experienceChoiceLimits } from '@/lib/experienceEditor';
 import {
   auditFor,
@@ -235,6 +240,21 @@ export async function getPublishedGiftGuide(): Promise<Collection | null> {
     true,
   );
   return guide ?? null;
+}
+
+/** Every published Pick and the gift guide, with when each was last saved. */
+export async function listSitemapCollections(): Promise<SitemapCollection[]> {
+  const rows = await dbRead
+    .select({
+      kind: collections.kind,
+      slug: collections.slug,
+      updatedAt: collections.updatedAt,
+    })
+    .from(collections)
+    .where(publishedCollection)
+    .orderBy(asc(collections.slug))
+    .limit(sitemapUrlLimit + 1);
+  return SitemapCollectionSchema.array().parse(rows);
 }
 
 /**

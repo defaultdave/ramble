@@ -1,5 +1,6 @@
 import { withBotId } from 'botid/next/config';
 import type { NextConfig } from 'next';
+import { HTML_LIMITED_BOT_UA_RE } from 'next/dist/shared/lib/router/utils/html-bots';
 import { botChallengeEnvKey, botChallengeIsLive } from './src/lib/botChallenge';
 import { cacheProfiles } from './src/lib/cacheProfiles';
 import { imageConfigFor } from './src/lib/images';
@@ -26,6 +27,9 @@ const nextConfig: NextConfig = {
   // Next.js warns at build time when this is left unset beside cacheComponents.
   partialPrefetching: true,
   cacheLife: cacheProfiles,
+  // Google reads a canonical only from <head>, which Next.js's own list leaves Googlebot without.
+  // Setting this replaces that list, so the list is carried over.
+  htmlLimitedBots: new RegExp(`${HTML_LIMITED_BOT_UA_RE.source}|Googlebot`),
   images: imageConfigFor(publicStoreId),
   // A photo upload is a form post to a Server Action; the default limit of 1 MB would refuse it.
   experimental: { serverActions: { bodySizeLimit: serverActionBodyLimit } },

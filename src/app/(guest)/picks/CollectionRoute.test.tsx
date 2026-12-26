@@ -17,7 +17,7 @@ import { makeDriverError } from '../../../../tests/support/driverError';
 // - an empty collection says so, worded for a page with no filters
 // - the link to browse carries no filter, for a guest who wants to narrow by day or party
 // - a framework control-flow error is rethrown and not logged
-// - the head is the collection's title with its summary; a missing page and a failed read fall back to the kind's plain title, and the failed read logs only its digest and kind
+// - the head is the collection's title with its summary and canonical address; a missing page and a failed read fall back to the kind's plain title, and the failed read logs only its digest and kind
 
 const server = vi.hoisted(() => ({ page: vi.fn(), logError: vi.fn() }));
 vi.mock('@/server/collections', () => ({ getCollectionPage: server.page }));
@@ -194,7 +194,11 @@ describe('the collection head', () => {
   it('is the title with the summary as its description', async () => {
     expect(
       await collectionMetadata({ kind: 'pick', slug: 'rainy-days' }),
-    ).toEqual({ title: 'Rainy days', description: 'Things to do indoors.' });
+    ).toEqual({
+      title: 'Rainy days',
+      description: 'Things to do indoors.',
+      alternates: { canonical: '/picks/rainy-days' },
+    });
   });
 
   it('has no description when no summary is written', async () => {
@@ -205,7 +209,10 @@ describe('the collection head', () => {
 
     expect(
       await collectionMetadata({ kind: 'pick', slug: 'rainy-days' }),
-    ).toEqual({ title: 'Rainy days' });
+    ).toEqual({
+      title: 'Rainy days',
+      alternates: { canonical: '/picks/rainy-days' },
+    });
   });
 
   it.each([

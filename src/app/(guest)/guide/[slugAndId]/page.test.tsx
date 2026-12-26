@@ -21,7 +21,7 @@ import GuideEntryRoute, {
 // - a guide entry renders its page, read by the ID in the address, lower-cased
 // - the "you can book" module is handed the entry, its category slug, and its category name
 // - a failed read logs only the digest and kind and renders the error state, which retries at the page's own address
-// - the head names the entry; a live or missing one is the not-found title; a failed read falls back to the plain title
+// - the head names the entry and its current address as canonical, whatever slug was asked for; no other head names one; a live or missing one is the not-found title; a failed read falls back to the plain title
 
 const server = vi.hoisted(() => ({ page: vi.fn(), logError: vi.fn() }));
 vi.mock('@/server/experiencePage', () => ({ getExperiencePage: server.page }));
@@ -160,11 +160,15 @@ describe('the guide entry route', () => {
 });
 
 describe('the guide entry head', () => {
-  it('names the entry', async () => {
-    expect(await generateMetadata(props(address))).toEqual({
-      title: 'Sourdough mornings',
-    });
-  });
+  it.each([address, `old-name-${id(1)}`])(
+    'names the entry and its current address from %s',
+    async (slugAndId) => {
+      expect(await generateMetadata(props(slugAndId))).toEqual({
+        title: 'Sourdough mornings',
+        alternates: { canonical: `/guide/sourdough-mornings-${id(1)}` },
+      });
+    },
+  );
 
   it('is the not-found title for an address that is not one, without reading', async () => {
     expect(await generateMetadata(props('sample'))).toEqual({

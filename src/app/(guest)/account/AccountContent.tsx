@@ -1,4 +1,5 @@
 import { redirect } from 'next/navigation';
+import { connection } from 'next/server';
 import { accountPath } from '@/lib/routes';
 import { signInHref } from '@/lib/signIn';
 import { loadAccountBookings } from '@/server/accountBookings';
@@ -11,6 +12,8 @@ export const accountTitle = 'My bookings';
  * cannot be the gate. Nobody signed in goes to sign in and comes back here.
  */
 export async function AccountContent() {
+  // Reading the caller reads the clock, which a runtime prefetch must not reach: `headers()` alone lets it.
+  await connection();
   const result = await loadAccountBookings();
   if (result.status === 'signed_out') redirect(signInHref(accountPath));
   return <AccountBookings title={accountTitle} view={result.view} />;

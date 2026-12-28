@@ -23,20 +23,22 @@ export type ExperiencePageData = {
 /**
  * What the experience page reads, or null when no experience with this ID is visible to guests.
  * Publishing, editing, or taking the experience down, and a new review, reach it through `tags.experience(id)`; a
- * category or neighborhood change (the `taxonomy` change) reaches it through `tags.taxonomy`, which `getFilterOptions` hands to it. A miss is not kept (the
- * `uncached` profile), so made-up IDs fill nothing; a hidden experience costs one read per request.
+ * category or neighborhood change (the `taxonomy` change) reaches it through `tags.taxonomy`, which `getFilterOptions` hands to it. A miss is kept too,
+ * because a prerender cannot hold an uncached read outside Suspense, so each made-up well-formed ID adds a cache entry.
  */
 export async function getExperiencePage(
   id: string,
 ): Promise<ExperiencePageData | null> {
+  // Refused outside the cached read, and with safeParse: a ZodError carries the raw value, and Next.js logs what a cached function throws.
+  const parsed = EntityIdSchema.safeParse(id);
+  return parsed.success ? readExperiencePage(parsed.data.toLowerCase()) : null;
+}
+
+async function readExperiencePage(
+  id: string,
+): Promise<ExperiencePageData | null> {
   'use cache';
-  cacheLife('catalog');
-  // safeParse, not parse: a ZodError carries the raw value, and Next.js logs what a cached function throws.
-  if (!EntityIdSchema.safeParse(id).success) {
-    cacheLife('uncached');
-    return null;
-  }
-  cacheTag(tags.experience(id.toLowerCase()));
+  cacheTag(tags.experience(id));
   const page = await readOrRefuse('Experience', async () => {
     const experience = await getGuestExperience(id);
     if (!experience) return null;
@@ -59,6 +61,9 @@ export async function getExperiencePage(
       },
     };
   });
-  if (page === null) cacheLife('uncached');
+  // The seed and the demo reset can make an experience visible without invalidating its tag, so a miss
+  // is kept for less than a hit; an `expire` under five minutes would take it out of the prerender.
+  if (page === null) cacheLife('settings');
+  else cacheLife('catalog');
   return page;
 }

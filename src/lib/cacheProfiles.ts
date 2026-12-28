@@ -28,9 +28,9 @@ export const cacheProfiles = {
    * `revalidate` past 60 or an `expire` far past it would keep entries nobody can ask for again.
    */
   browse: { stale: 30, revalidate: 60, expire: 120 },
-  /** The site banner and other ops switches that guest pages show. */
+  /** The site banner and other ops switches that guest pages show, and an experience read that found nothing. */
   settings: { stale: 60, revalidate: 300, expire: 3_600 },
-  /** A read that found nothing: a missing experience or a cursor nobody can see. A production build stores nothing for it (dev keeps it), so a stream of made-up addresses fills nothing. */
+  /** A read that found nothing: a missing host or a cursor nobody can see. A production build stores nothing for it (dev keeps it), so a stream of made-up addresses fills nothing. */
   uncached: { stale: 0, revalidate: 0, expire: 0 },
   /** Spaces left for one session, read through the runtime cache. Postgres decides at reserve. */
   spacesLeft: { stale: 5, revalidate: 8, expire: 60 },

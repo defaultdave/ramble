@@ -432,7 +432,7 @@ flowchart TD
   classDef action fill:#fbe6e4,stroke:#b3261e,color:#1b1f27
 
   GR["GuideEntryRoute<br/>parses the address"]:::server
-  GE["getExperiencePage(id)<br/>catalog, tag experience:id"]:::cached
+  GE["getExperiencePage(id)<br/>catalog (settings for a miss), tag experience:id"]:::cached
   CP["guideRedirectTarget()<br/>pure lib"]:::server
   PE["PageError<br/>read failed"]:::server
   RA["PageHeading, RetryAlert, Alert"]:::server
@@ -462,7 +462,7 @@ flowchart TD
 | Component | Kind | File | Notes |
 | --- | --- | --- | --- |
 | GuideEntryRoute | server | [`guide/[slugAndId]/page.tsx`](guide/[slugAndId]/page.tsx) | Parses the address with `parseExperienceAddress` (a bad address is a 404). Prerender uses `sample`. |
-| getExperiencePage(id) | cached | [`experiencePage.ts`](../../server/experiencePage.ts) | `cacheLife` `catalog`, tag `experience:<id>`, plus `taxonomy` through `getFilterOptions`. The same cached read the experience page uses, so it also reads photos and reviews. |
+| getExperiencePage(id) | cached | [`experiencePage.ts`](../../server/experiencePage.ts) | `cacheLife` `catalog`, tag `experience:<id>`, plus `taxonomy` through `getFilterOptions`. The same cached read the experience page uses, so it also reads photos and reviews. A missing or hidden entry is a 404, cached under the `settings` profile (see Worth knowing below). |
 | guideRedirectTarget() | server | [`src/lib/pages/guide.ts`](../../lib/pages/guide.ts) | Pure function in lib. A live experience gets a `permanentRedirect` to its experience page; a wrong or retired slug is redirected to the current guide URL. |
 | PageError | server | [`PageError.tsx`](../../components/PageError/PageError.tsx) | Retry goes to `guidePath(address)`. |
 | PageHeading, RetryAlert, Alert | server | [`RetryAlert.tsx`](../../components/PageError/RetryAlert.tsx) | The error frame. |
@@ -535,7 +535,7 @@ flowchart TD
 
   PP["PrivateSessionPage<br/>fallback: heading and Skeleton"]:::server
   PC["PrivateSessionContent<br/>calls connection()"]:::streamed
-  GE["getExperiencePage(id)<br/>catalog, tag experience:id"]:::cached
+  GE["getExperiencePage(id)<br/>catalog (settings for a miss), tag experience:id"]:::cached
   IT["issueFormGuardToken(), venueToday()<br/>pure lib"]:::server
   PE["PageError<br/>read failed"]:::server
   RA["PageHeading, RetryAlert, Alert"]:::server
@@ -559,7 +559,7 @@ flowchart TD
 | --- | --- | --- | --- |
 | PrivateSessionPage | server | [`private-session/page.tsx`](experiences/[slugAndId]/private-session/page.tsx) | Static metadata. `params` is passed down as a promise, so the page itself reads nothing. The fallback is `PageHeading` plus `Skeleton`. |
 | PrivateSessionContent | streamed | [`PrivateSessionContent.tsx`](experiences/[slugAndId]/private-session/PrivateSessionContent.tsx) | A bad address is a 404. Then `connection()`: the token and today's date in New York are per request. Then the read: an experience a guest cannot see is a 404. |
-| getExperiencePage(id) | cached | [`experiencePage.ts`](../../server/experiencePage.ts) | `cacheLife` `catalog`, tag `experience:<id>`. Shared with the experience page, which links here. |
+| getExperiencePage(id) | cached | [`experiencePage.ts`](../../server/experiencePage.ts) | `cacheLife` `catalog` (`settings` for a miss), tag `experience:<id>`. Shared with the experience page, which links here. |
 | issueFormGuardToken(), venueToday() | server | [`formGuard.ts`](../../server/formGuard.ts), [`venue.ts`](../../lib/venue.ts) | Pure functions. |
 | PageError | server | [`PageError.tsx`](../../components/PageError/PageError.tsx) | Retry goes to `privateSessionPath(address)`. |
 | PageHeading, RetryAlert, Alert | server | [`RetryAlert.tsx`](../../components/PageError/RetryAlert.tsx) | The error frame. |
@@ -706,7 +706,7 @@ Five cached reads feed the home page, on five kinds of tag. Each change goes thr
 - There is no root layout file. `(guest)/layout.tsx` renders `<html>`. Each route group (guest, checkout, host, ops) has its own, so html-level changes are made per group.
 - The home h1 can come from three places: the hero, `HomeTitle` (no hero), or the skeleton's hidden one while loading. `HomeEmpty` has its own through `PageHeading`.
 - Each page's main read has the same error path. A read that throws is caught, passed to `rethrowOrLog`, and shown as `PageError` with the page's heading kept. Its Try again is a GET form to the same address, so it works with no script. The Next error boundary (`error.tsx`) is the fallback for anything else, and its button needs script.
-- Misses are not cached, except on help. Legal, collection, host and experience reads switch to `cacheLife('uncached')` on a miss, so made-up addresses fill nothing. The help reads in `src/server/help.ts` keep the `editorial` profile on a miss, so a made-up help slug does fill a cache entry. Invalid collection and host slugs are refused before the cache is asked; the legal and experience reads check the key inside the cached function and use `uncached`.
+- Misses are not cached on legal, collection and host pages: their reads switch to `cacheLife('uncached')`, so made-up addresses fill nothing. Help and experience misses are cached. The help reads in `src/server/help.ts` keep the `editorial` profile. `getExperiencePage` (experience, guide and private session) keeps a miss under `experience:<id>` with the `settings` profile, because a prerender cannot hold an uncached read outside `Suspense`; each made-up well-formed ID adds a cache entry. The seed and the demo reset change statuses without invalidating, so that shorter profile is what bounds a stale miss after them. Invalid collection, host and experience keys are refused before the cache is asked; the legal read checks its key inside the cached function and uses `uncached`.
 - Prerender uses fake params. `/help/[slug]` returns `_`, `/legal/[doc]` returns `sample` (which fails the schema), picks and hosts use placeholder slugs, and guide and private-session use `sample`. The build has no database, so each prerenders a not-found or a shell, and real pages render on first request.
 - Gift routes under `(checkout)` can return 200 for a 404. `notFoundPerRequest()` renders the not-found page with the CSP nonce, but the status is 200 because the render resumes from an empty shell. The guest catch-all uses plain `notFound()` with no such wrapper.
 - The gift guide reuses the Picks page. `/gifts` is `CollectionRoute` behind the `giftsEnabled` switch, read per request, so turning gifts off makes the page a 404. `/gift/[token]` and `/gifts/checkout/[experienceId]` are only `RoutePlaceholder` pages that print "Covers PRD-33" and the address value.

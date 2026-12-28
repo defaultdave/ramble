@@ -432,7 +432,7 @@ flowchart TD
   classDef action fill:#fbe6e4,stroke:#b3261e,color:#1b1f27
 
   GR["GuideEntryRoute<br/>parses the address"]:::server
-  GE["getExperiencePage(id)<br/>catalog, tag experience:id"]:::cached
+  GE["getExperiencePage(id)<br/>catalog (settings for a miss), tag experience:id"]:::cached
   CP["guideRedirectTarget()<br/>pure lib"]:::server
   PE["PageError<br/>read failed"]:::server
   RA["PageHeading, RetryAlert, Alert"]:::server
@@ -462,7 +462,7 @@ flowchart TD
 | Component | Kind | File | Notes |
 | --- | --- | --- | --- |
 | GuideEntryRoute | server | [`guide/[slugAndId]/page.tsx`](guide/[slugAndId]/page.tsx) | Parses the address with `parseExperienceAddress` (a bad address is a 404). Prerender uses `sample`. |
-| getExperiencePage(id) | cached | [`experiencePage.ts`](../../server/experiencePage.ts) | `cacheLife` `catalog`, tag `experience:<id>`, plus `taxonomy` through `getFilterOptions`. The same cached read the experience page uses, so it also reads photos and reviews. A missing or hidden entry is a 404, cached under the `settings` profile (see Errors below). |
+| getExperiencePage(id) | cached | [`experiencePage.ts`](../../server/experiencePage.ts) | `cacheLife` `catalog`, tag `experience:<id>`, plus `taxonomy` through `getFilterOptions`. The same cached read the experience page uses, so it also reads photos and reviews. A missing or hidden entry is a 404, cached under the `settings` profile (see Worth knowing below). |
 | guideRedirectTarget() | server | [`src/lib/pages/guide.ts`](../../lib/pages/guide.ts) | Pure function in lib. A live experience gets a `permanentRedirect` to its experience page; a wrong or retired slug is redirected to the current guide URL. |
 | PageError | server | [`PageError.tsx`](../../components/PageError/PageError.tsx) | Retry goes to `guidePath(address)`. |
 | PageHeading, RetryAlert, Alert | server | [`RetryAlert.tsx`](../../components/PageError/RetryAlert.tsx) | The error frame. |
@@ -535,7 +535,7 @@ flowchart TD
 
   PP["PrivateSessionPage<br/>fallback: heading and Skeleton"]:::server
   PC["PrivateSessionContent<br/>calls connection()"]:::streamed
-  GE["getExperiencePage(id)<br/>catalog, tag experience:id"]:::cached
+  GE["getExperiencePage(id)<br/>catalog (settings for a miss), tag experience:id"]:::cached
   IT["issueFormGuardToken(), venueToday()<br/>pure lib"]:::server
   PE["PageError<br/>read failed"]:::server
   RA["PageHeading, RetryAlert, Alert"]:::server

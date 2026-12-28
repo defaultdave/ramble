@@ -4,17 +4,18 @@ import {
   cacheTagBudget,
 } from '@/lib/pages/cacheTagBudget';
 import { idWithLetters } from '../../tests/support/fixtures/experience';
+import { cacheProfiles } from '@/lib/cacheProfiles';
 import { getExperiencePage } from './experiencePage';
 import { id } from '../../tests/support/ids';
 import { makeDriverError } from '../../tests/support/driverError';
 
 // Behaviours under test, one per decision, branch or risk:
-// - the page read uses the catalog profile and tags the experience only; the category and neighborhood names arrive with their own tag through getFilterOptions
-// - an ID that is no guid gives null before anything is tagged or read; the tag is the lower-case ID
+// - the page read of a visible experience uses the catalog profile and tags the experience only; the category and neighborhood names arrive with their own tag through getFilterOptions
+// - an ID that is no guid gives null before the cached read: nothing is named, tagged or read; the tag and the read take the lower-case ID
 // - an experience that is not visible to guests gives null, and nothing else is read for it
 // - a visible one comes back with its photos and its place, from the lists of categories and neighborhoods
 // - its reviews come back as the rating over every visible review and the newest rows, and no rating at all for an experience with none
-// - a miss, a hidden experience, and an ID that is no guid are not kept: the uncached profile is named; a visible one names no other profile
+// - a miss is kept under its experience tag, so an invalidation reaches it, for less time than a hit and long enough for a prerender to hold
 // - a failed read throws only the kind of the failure, never the query or its values
 
 const cache = vi.hoisted(() => ({ life: vi.fn(), tag: vi.fn() }));
@@ -66,7 +67,9 @@ describe('getExperiencePage', () => {
   it('uses the catalog profile, tags the experience and the names, and not the catalog', async () => {
     await getExperiencePage(id(1));
 
+    // The other call is the names' own entry, read through getFilterOptions.
     expect(cache.life).toHaveBeenCalledWith('catalog');
+    expect(cache.life).not.toHaveBeenCalledWith('settings');
     expect(cache.tag.mock.calls.flat().toSorted()).toEqual(
       [`experience:${id(1)}`, 'taxonomy'].toSorted(),
     );
@@ -87,14 +90,16 @@ describe('getExperiencePage', () => {
     'gives null for the ID %j, and tags and reads nothing',
     async (bad) => {
       expect(await getExperiencePage(bad)).toBeNull();
+      expect(cache.life).not.toHaveBeenCalled();
       expect(cache.tag).not.toHaveBeenCalled();
       expect(db.experience).not.toHaveBeenCalled();
     },
   );
 
-  it('tags the lower-case ID', async () => {
+  it('tags and reads by the lower-case ID', async () => {
     await getExperiencePage(idWithLetters.toUpperCase());
 
+    expect(db.experience).toHaveBeenCalledExactlyOnceWith(idWithLetters);
     expect(cache.tag).toHaveBeenCalledWith(`experience:${idWithLetters}`);
   });
 
@@ -131,14 +136,17 @@ describe('getExperiencePage', () => {
     });
   });
 
-  it('keeps nothing for an ID that is no guid or names no visible experience', async () => {
-    await getExperiencePage('not-a-uuid');
-    expect(cache.life).toHaveBeenLastCalledWith('uncached');
-
-    cache.life.mockClear();
+  it('keeps a miss under its tag, for less than a hit and long enough to prerender', async () => {
     db.experience.mockResolvedValue(null);
+
     await getExperiencePage(id(1));
-    expect(cache.life).toHaveBeenLastCalledWith('uncached');
+
+    expect(cache.tag).toHaveBeenCalledExactlyOnceWith(`experience:${id(1)}`);
+    expect(cache.life).toHaveBeenCalledExactlyOnceWith('settings');
+    expect(cacheProfiles.settings.expire).toBeGreaterThanOrEqual(300);
+    expect(cacheProfiles.settings.revalidate).toBeLessThan(
+      cacheProfiles.catalog.revalidate,
+    );
   });
 
   it('gives null for an experience guests cannot see, and reads nothing more', async () => {
@@ -158,6 +166,7 @@ describe('getExperiencePage', () => {
     );
 
     expect(failure).toMatchObject({ message: 'Experience read failed: Error' });
+    expect(cache.life).not.toHaveBeenCalled();
     expect(JSON.stringify(failure)).not.toContain('secret-id');
   });
 

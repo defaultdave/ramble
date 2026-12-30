@@ -61,8 +61,8 @@ export type HostCancelCheck = 'ended' | 'blocked' | 'stale' | 'proceed';
  * Whether a host's cancel may go ahead. A started session is over, a booking that cannot be
  * refunded in full blocks it, and an impact that moved since it was read is stale. A session that
  * is already cancelled is not a changed impact, so it proceeds whatever fingerprint was shown: a
- * repeat of a submit that went through finishes what a failed run left. `status` is read after
- * the impact, so a submit that landed in between shows as cancelled.
+ * repeat of a submit that went through finishes what a failed run left. `status` is the locked
+ * row's, so a submit that landed first shows as cancelled.
  */
 export function hostCancelCheck(input: {
   status: HostCancelRecord['status'];

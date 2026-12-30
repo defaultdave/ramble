@@ -53,10 +53,19 @@ import { readDatabaseTime } from './time';
 // first step, finds its order voided and a session that is not scheduled, so it takes the refund
 // path (`db/refundPath.ts`).
 
-type Walked =
+/**
+ * A caller's own reason to refuse, judged on the transaction that would write, with the session,
+ * hold, and order rows locked and nothing written yet. A refusal is returned in place of a result.
+ */
+type CancelCheck<Refusal> = (
+  tx: Transaction,
+  session: typeof sessions.$inferSelect,
+) => Promise<Refusal | null>;
+
+type Walked<Refusal> =
   | {
       kind: 'stop';
-      result: Exclude<CancelSessionResult, { attemptsLeft: number }>;
+      result: Exclude<CancelSessionResult, { attemptsLeft: number }> | Refusal;
     }
   | {
       kind: 'walked';
@@ -71,11 +80,12 @@ type FanOutOrder = {
 };
 
 /** Cancels the session's refunds' bookings and voids its unpaid orders, in the order's lock order: session, holds, orders. */
-async function walkSession(
+async function walkSession<Refusal extends object>(
   tx: Transaction,
   caller: Caller,
   input: { sessionId: string; reason: SessionCancelReason },
-): Promise<Walked> {
+  check: CancelCheck<Refusal> | undefined,
+): Promise<Walked<Refusal>> {
   const locked = await lockSessionRow(tx, input.sessionId);
   // Staff may cancel any session and learn one is missing; a host owner only their own host's.
   requireAnyRole(caller, [Role.Ops, Role.Admin, Role.HostOwner], {
@@ -83,7 +93,11 @@ async function walkSession(
   });
   if (!locked) return { kind: 'stop', result: { status: 'not_found' } };
   const plan = sessionCancelPlan(locked.session, input.reason);
-  if (plan.kind === 'stop') return { kind: 'stop', result: plan.result };
+  if (plan.kind === 'stop') {
+    // The caller's refusals still come before `completed`: a session that is over answers `ended`.
+    const refusal = await check?.(tx, locked.session);
+    return { kind: 'stop', result: refusal ?? plan.result };
+  }
   const { reason } = plan;
   const initiatedBy = caller.userId;
   const at = await readDatabaseTime(tx);
@@ -119,6 +133,10 @@ async function walkSession(
       .for('update', { of: orders }),
     'orders',
   );
+
+  // Only now is what the caller judges held still: an ops refund takes the order's lock alone.
+  const refusal = await check?.(tx, locked.session);
+  if (refusal) return { kind: 'stop', result: refusal };
 
   const released = openHolds.map((hold) => releasedHold(hold.status));
   if (released[0]) {
@@ -316,14 +334,18 @@ async function markAttemptCanceled(attempt: {
  * other dates when the experience has any. Safe to run twice: a session already cancelled is walked
  * again, finishing what a failed run left, and writes nothing a second time. Runs in a Server Action
  * only (it invalidates cache tags). Commission return and gift reinstatement are not part of it.
+ * A `check` that refuses leaves everything as it was.
  */
-export async function cancelSession(
+export async function cancelSession<Refusal extends object = never>(
   caller: Caller,
   input: CancelSessionInput,
   payments: PaymentsPort = getPaymentsPort(),
-): Promise<CancelSessionResult> {
+  check?: CancelCheck<Refusal>,
+): Promise<CancelSessionResult | Refusal> {
   const parsed = CancelSessionInputSchema.parse(input);
-  const walked = await db.transaction((tx) => walkSession(tx, caller, parsed));
+  const walked = await db.transaction((tx) =>
+    walkSession(tx, caller, parsed, check),
+  );
   if (walked.kind === 'stop') return walked.result;
   const { result } = walked;
   if (revalidatesCache(result)) {

@@ -4,6 +4,7 @@ import { HostDashboard, hostDashboardTitle } from '@/components/HostDashboard';
 import { hostDashboardPath } from '@/lib/hostDashboard';
 import { hostNavLinks } from '@/lib/hostStaff';
 import { signInHref } from '@/lib/signIn';
+import { chooseHostAction } from '@/server/actions/hostChoice';
 import { loadHostDashboard } from '@/server/hostDashboard';
 
 export const metadata: Metadata = { title: hostDashboardTitle };
@@ -18,6 +19,10 @@ export default async function HostDashboardPage() {
   if (result.status === 'signed_out') redirect(signInHref(hostDashboardPath));
   if (result.status === 'refused') notFound();
   return (
-    <HostDashboard view={result.view} links={hostNavLinks(result.canManage)} />
+    <HostDashboard
+      view={result.view}
+      links={hostNavLinks(result.canManage)}
+      chooseHost={chooseHostAction}
+    />
   );
 }

@@ -9,8 +9,14 @@ const id = (n: number) =>
 const startsAt = (day: number, hour: number) =>
   new Date(Date.UTC(2026, 10, day, hour));
 
-export const busy: HostDashboardView = buildHostDashboard({
+const onlyHost = {
   hostName: 'Harbor Kayak Co',
+  otherHosts: [],
+  defaultHostId: id(100),
+};
+
+export const busy: HostDashboardView = buildHostDashboard({
+  ...onlyHost,
   sessions: [
     {
       id: id(1),
@@ -64,7 +70,16 @@ export const busy: HostDashboardView = buildHostDashboard({
 });
 
 export const empty: HostDashboardView = buildHostDashboard({
-  hostName: 'Harbor Kayak Co',
+  ...onlyHost,
   sessions: [],
   bookings: [],
 });
+
+export const anotherHostShown: HostDashboardView = buildHostDashboard({
+  ...onlyHost,
+  otherHosts: [{ id: id(100), name: 'Fort Greene Pottery' }],
+  sessions: [],
+  bookings: [],
+});
+
+export const chooseNothing = () => Promise.resolve();

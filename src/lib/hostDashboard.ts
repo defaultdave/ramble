@@ -42,8 +42,18 @@ export const HostDashboardBookingSchema = z.object({
 });
 export type HostDashboardBooking = z.infer<typeof HostDashboardBookingSchema>;
 
+export const HostChoiceSchema = z.object({
+  id: EntityIdSchema,
+  name: z.string().min(1),
+});
+type HostChoice = z.infer<typeof HostChoiceSchema>;
+
 export type HostDashboardData = {
   hostName: string;
+  /** The caller's other hosts, the shown one left out. */
+  otherHosts: readonly HostChoice[];
+  /** The host every other host page and edit acts for. */
+  defaultHostId: string | null;
   sessions: readonly HostDashboardSession[];
   bookings: readonly HostDashboardBooking[];
 };
@@ -74,6 +84,9 @@ export type HostBookingRowView = {
 
 export type HostDashboardView = {
   hostName: string;
+  otherHosts: readonly HostChoice[];
+  /** Names the host the other pages act for while another one is shown; null while that host is shown. */
+  otherPagesHostName: string | null;
   sessions: readonly HostSessionRowView[];
   bookings: readonly HostBookingRowView[];
 };
@@ -130,6 +143,10 @@ function bookingRow(booking: HostDashboardBooking): HostBookingRowView {
 export function buildHostDashboard(data: HostDashboardData): HostDashboardView {
   return {
     hostName: data.hostName,
+    otherHosts: data.otherHosts,
+    otherPagesHostName:
+      data.otherHosts.find((host) => host.id === data.defaultHostId)?.name ??
+      null,
     sessions: data.sessions
       .slice(0, hostDashboardLimits.sessions)
       .map(sessionRow),

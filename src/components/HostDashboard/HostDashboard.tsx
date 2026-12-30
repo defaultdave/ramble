@@ -1,7 +1,8 @@
 import { AccountControl } from '@/components/Header/AccountControl';
-import { ButtonLink } from '@/components/Button';
+import { Button, ButtonLink } from '@/components/Button';
 import { PageHeading } from '@/components/PageHeading';
 import { classNames } from '@/lib/classNames';
+import { hostChoiceCopy } from '@/lib/copy/hostChoice';
 import { soldFillStep } from '@/lib/hostDashboard';
 import type { HostNavLink } from '@/lib/hostStaff';
 import type {
@@ -51,13 +52,41 @@ function BookingRow({ row }: { row: HostBookingRowView }) {
   );
 }
 
+function HostChooser({
+  hosts,
+  chooseHost,
+}: {
+  hosts: HostDashboardView['otherHosts'];
+  chooseHost: (formData: FormData) => Promise<void>;
+}) {
+  return (
+    <section aria-labelledby="host-chooser">
+      <h2 id="host-chooser" className={styles.heading}>
+        {hostChoiceCopy.heading}
+      </h2>
+      <div className={styles.nav}>
+        {hosts.map((host) => (
+          <form key={host.id} action={chooseHost}>
+            <input type="hidden" name="hostId" value={host.id} />
+            <Button type="submit" variant="secondary">
+              {host.name}
+            </Button>
+          </form>
+        ))}
+      </div>
+    </section>
+  );
+}
+
 /** The host's home: the next sessions with seats sold against what each holds, and the latest bookings. */
 export function HostDashboard({
   view,
   links,
+  chooseHost,
 }: {
   view: HostDashboardView;
   links: readonly HostNavLink[];
+  chooseHost: (formData: FormData) => Promise<void>;
 }) {
   return (
     <>
@@ -66,13 +95,22 @@ export function HostDashboard({
         <AccountControl signedIn />
       </PageHeading>
       <div className={styles.sections}>
-        <nav aria-label="Host pages" className={styles.nav}>
-          {links.map((link) => (
-            <ButtonLink key={link.href} href={link.href} variant="secondary">
-              {link.label}
-            </ButtonLink>
-          ))}
-        </nav>
+        {view.otherHosts.length > 0 ? (
+          <HostChooser hosts={view.otherHosts} chooseHost={chooseHost} />
+        ) : null}
+        {view.otherPagesHostName === null ? (
+          <nav aria-label="Host pages" className={styles.nav}>
+            {links.map((link) => (
+              <ButtonLink key={link.href} href={link.href} variant="secondary">
+                {link.label}
+              </ButtonLink>
+            ))}
+          </nav>
+        ) : (
+          <p className={styles.empty}>
+            {hostChoiceCopy.otherPagesActFor(view.otherPagesHostName)}
+          </p>
+        )}
         <section aria-labelledby="host-upcoming">
           <h2 id="host-upcoming" className={styles.heading}>
             Upcoming sessions

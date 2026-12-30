@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   hostAccessFor,
   hostAreaResult,
+  hostChoiceFor,
   hostDashboardResult,
   hostIdToRead,
   readableHostId,
@@ -15,6 +16,8 @@ import {
 // - an owner gets the host they own, and host staff the host they staff, from their grants and nowhere else
 // - owner of one host and staff of another gets the owned host, not the staffed one
 // - an owner of several hosts gets the first granted
+// - a chosen host moves the access only when granted, with that host's role; otherwise the default stands
+// - a posted choice is kept only when it is an id the signed-in caller holds a host role on
 // - only an owner or staff has a host to read
 // - the page's outcome: sign in for nobody, refused for no host role or a missing host, the view for an owner (who may manage) or staff (who may not)
 
@@ -79,6 +82,53 @@ describe('hostAccessFor', () => {
   });
 });
 
+describe('hostAccessFor with a chosen host', () => {
+  const hostC = '00000000-0000-4000-8000-00000000000c';
+  const caller = signedIn([
+    { role: 'host_owner', hostId: hostA },
+    { role: 'host_staff', hostId: hostB },
+    { role: 'host_staff', hostId: hostC },
+    { role: 'host_owner', hostId: hostC },
+  ]);
+  const byDefault = { kind: 'owner', hostId: hostA };
+
+  it.each([
+    ['an owned host', hostC, { kind: 'owner', hostId: hostC }],
+    [
+      'a staffed host, never the owner role of another',
+      hostB,
+      { kind: 'staff', hostId: hostB },
+    ],
+    ['a host not granted', '00000000-0000-4000-8000-00000000000d', byDefault],
+    ['a malformed value', 'not-an-id', byDefault],
+    ['none', undefined, byDefault],
+  ])('reads %s', (_name, chosen, expected) => {
+    expect(hostAccessFor(caller, chosen)).toEqual(expected);
+  });
+
+  it.each([
+    ['nobody signed in', { userId: null }, { kind: 'signed_out' }],
+    ['a caller with no grants', signedIn([]), { kind: 'no_host_role' }],
+  ])('grants nothing to %s', (_name, given, expected) => {
+    expect(hostAccessFor(given, hostA)).toEqual(expected);
+  });
+});
+
+describe('hostChoiceFor', () => {
+  const caller = signedIn([{ role: 'host_staff', hostId: hostA }]);
+
+  it.each([
+    ['a held host', caller, hostA, hostA],
+    ['a held host posted in capitals', caller, hostA.toUpperCase(), hostA],
+    ['another host', caller, hostB, null],
+    ['a value that is no id', caller, 'x', null],
+    ['nothing posted', caller, null, null],
+    ['nobody signed in', { userId: null }, hostA, null],
+  ])('keeps %s as %s', (_name, given, posted, expected) => {
+    expect(hostChoiceFor(given, posted)).toBe(expected);
+  });
+});
+
 describe('readableHostId', () => {
   it.each([
     [{ kind: 'owner', hostId: hostA } as const, hostA],
@@ -139,7 +189,13 @@ describe('hostAreaResult', () => {
 });
 
 describe('hostDashboardResult', () => {
-  const data = { hostName: 'Harbor Co', sessions: [], bookings: [] };
+  const data = {
+    hostName: 'Harbor Co',
+    otherHosts: [],
+    defaultHostId: hostA,
+    sessions: [],
+    bookings: [],
+  };
 
   it.each([
     ['without data', null],
@@ -173,7 +229,13 @@ describe('hostDashboardResult', () => {
     (_name, access, canManage) => {
       expect(hostDashboardResult(access, data)).toEqual({
         status: 'ok',
-        view: { hostName: 'Harbor Co', sessions: [], bookings: [] },
+        view: {
+          hostName: 'Harbor Co',
+          otherHosts: [],
+          otherPagesHostName: null,
+          sessions: [],
+          bookings: [],
+        },
         canManage,
       });
     },

@@ -12,6 +12,7 @@ import { loadForHostArea } from './hostArea';
 // - an owner's host is read, whether or not the page allows staff
 // - host staff trigger no read unless the page allows staff, and then their host is read
 // - nobody signed in, and a caller with no host role, never trigger a read
+// - a chosen host is read only when the caller holds a grant on it
 // - the page's decision gets the access and what was read, or null when nothing was read
 
 const caller = (hostGrants: { role: string; hostId: string }[]) => ({
@@ -60,6 +61,19 @@ describe('loadForHostArea', () => {
     mocks.getCaller.mockResolvedValue(staff);
     await loadForHostArea(read, decide, true);
     expect(read).toHaveBeenCalledWith(staff, id(2));
+  });
+
+  it.each([
+    ['a granted host', id(3), id(3)],
+    ['a host not granted', id(4), id(2)],
+  ])('reads for a choice of %s', async (_what, chosen, expected) => {
+    const both = caller([
+      { role: 'host_owner', hostId: id(2) },
+      { role: 'host_staff', hostId: id(3) },
+    ]);
+    mocks.getCaller.mockResolvedValue(both);
+    await loadForHostArea(read, decide, true, chosen);
+    expect(read).toHaveBeenCalledWith(both, expected);
   });
 
   it.each([
